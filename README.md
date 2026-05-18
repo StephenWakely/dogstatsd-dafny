@@ -61,24 +61,29 @@ assumed and enforced at every call site.
 ## Running the verifier
 
 ```bash
-dafny verify dfyconfig.toml
+dafny verify --allow-external-contracts src/Metric.dfy src/Tags.dfy src/Packet.dfy src/Client.dfy test/PacketTests.dfy
 ```
 
 To verify a single file:
 
 ```bash
-dafny verify src/Packet.dfy
+dafny verify --allow-external-contracts src/Packet.dfy
 ```
 
 ## Building / compiling
 
-Dafny can compile to several target languages. The extern functions
-(`RealToString`, `IntToString`) must be provided by the target-language shim.
+The compilation target is **C# (.NET)**. Extern implementations for
+`RealToString` and `IntToString` live in `shim/PacketExterns.cs`.
+`src/Directory.Build.props` arranges for the shim to be included automatically
+in the MSBuild project that Dafny generates.
 
 ```bash
-# Example: compile to C#
-dafny build --target:cs src/Client.dfy
+# Compile to C# (shim included via Directory.Build.props)
+dafny build --target:cs --allow-external-contracts src/Client.dfy
 ```
+
+The `--allow-external-contracts` flag tells Dafny's verifier that the extern
+postconditions are trusted (the shim upholds them by construction).
 
 ## Extending
 

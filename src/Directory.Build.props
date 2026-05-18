@@ -1,0 +1,7 @@
+<Project>
+  <!-- Automatically picked up by the Dafny-generated Client.csproj via MSBuild SDK conventions.
+       Adds the C# extern shim so dafny build / dotnet build both work without manual csproj edits. -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)../shim/PacketExterns.cs" />
+  </ItemGroup>
+</Project>

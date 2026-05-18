@@ -1,6 +1,7 @@
 [options]
 warn-shadowing = true
 warn-deprecation = true
+allow-external-contracts = true
 
 [project]
 includes = ["src/**/*.dfy", "test/**/*.dfy"]
