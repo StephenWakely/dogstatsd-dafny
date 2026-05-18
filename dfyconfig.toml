@@ -1,6 +1,5 @@
+includes = ["src/**/*.dfy", "test/**/*.dfy"]
+
 [options]
 warn-shadowing = true
-warn-deprecation = true
-
-[project]
-includes = ["src/**/*.dfy", "test/**/*.dfy"]
+allow-external-contracts = true

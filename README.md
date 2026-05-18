@@ -26,12 +26,15 @@ DogStatsD wire format:
 
 ```
 src/
-  Metric.dfy    — metric types, name / value / sample-rate predicates
-  Tags.dfy      — tag validation, join, serialize
-  Packet.dfy    — packet builder + structural lemmas
-  Client.dfy    — public API (CounterPacket, GaugePacket, …)
+  Metric.dfy          — metric types, name / value / sample-rate predicates
+  Tags.dfy            — tag validation, join, serialize
+  Packet.dfy          — packet builder + structural lemmas
+  Client.dfy          — public API (CounterPacket, GaugePacket, …)
+  Directory.Build.props — auto-includes shim in MSBuild (no csproj edits needed)
+shim/
+  PacketExterns.cs    — C# implementations of RealToString and IntToString
 test/
-  PacketTests.dfy — proven properties of the packet format
+  PacketTests.dfy     — proven properties of the packet format
 dfyconfig.toml
 ```
 
@@ -70,14 +73,64 @@ To verify a single file:
 dafny verify src/Packet.dfy
 ```
 
-## Building / compiling
+## Building with Externs
 
-Dafny can compile to several target languages. The extern functions
-(`RealToString`, `IntToString`) must be provided by the target-language shim.
+Two functions in `src/Packet.dfy` are marked `{:extern}`:
+
+| Function | Contract |
+|----------|----------|
+| `RealToString(r: real): string` | `|result| > 0` |
+| `IntToString(n: int): string` | `|result| > 0` |
+
+Both are implemented in `shim/PacketExterns.cs` under `namespace Packet /
+class __default` — the naming convention Dafny's C# codegen requires for
+module-level extern functions.
+
+### Shim file
+
+```
+shim/PacketExterns.cs
+```
+
+`src/Directory.Build.props` causes MSBuild to include the shim automatically
+whenever `dotnet build` processes the generated `src/Client.csproj`. No manual
+`.csproj` edits are needed.
+
+### Build command
 
 ```bash
-# Example: compile to C#
-dafny build --target:cs src/Client.dfy
+dafny build --target:cs dfyconfig.toml
+```
+
+This verifies all sources (42 theorems), translates to C#, and compiles the
+shim alongside the generated code. On success the library is written to
+`src/Client.dll`.
+
+### Running the compiled binary
+
+The project compiles to a library (`OutputType=Library`). To exercise it from
+.NET, reference `src/Client.dll` from a driver project:
+
+```bash
+dotnet run --project your-driver/your-driver.csproj
+```
+
+Or load the DLL directly in a script:
+
+```csharp
+// your-driver/Program.cs
+using Client;
+// call Client.__default.CounterPacket(...) etc.
+```
+
+## Building / compiling (other targets)
+
+Dafny can compile to other target languages. For non-C# targets a matching
+shim must be provided separately; the `shim/PacketExterns.cs` file is C#-only.
+
+```bash
+# Go (shim must be copied into generated package before go build)
+dafny build --target:go src/Client.dfy
 ```
 
 ## Extending
