@@ -12,7 +12,7 @@ backend to close the goal automatically. Run `dafny verify` and confirm each
 one passes; add `calc` hints wherever it times out.
 
 - [ ] `PacketPrefixIsName` — prove `(a + b)[..n] == a` for the name prefix
-- [ ] `PacketColonAfterName` — prove index `|name|` of the concatenation is `':'`
+- [x] `PacketColonAfterName` — prove index `|name|` of the concatenation is `':'`
 - [ ] `PacketPipeAfterValue` — prove index `|name| + 1 + |value|` is `'|'`
 - [ ] `PacketTypeAfterPipe` — prove the type-suffix slice equals `TypeSuffix(t)`
 - [ ] `FullSampleRateNoAtSign` — prove the exact packet string when `sampleRate == 1.0` and `tags == []`
