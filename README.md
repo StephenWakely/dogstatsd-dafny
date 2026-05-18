@@ -34,7 +34,17 @@ src/
 test/
   PacketTests.dfy    — proven properties of the packet format
   TransportTests.dfy — lifecycle and closed-socket invariant proofs
+shim/
+  PacketExterns.go              — Go extern: RealToString, IntToString
+  PacketExterns_test.go         — unit tests for serialization
+  transport/
+    TransportExtern.go          — Go extern: UDPTransport Open/Send/Close
+    TransportExtern_test.go     — unit tests for lifecycle guards
+cmd/
+  smoke/
+    main.go                     — manual smoke test (sends one metric to local agent)
 dfyconfig.toml
+Makefile
 ```
 
 ## Verification approach
@@ -58,9 +68,10 @@ Correctness is enforced at three levels:
    satisfiable. `CannotSendOnClosedSocket` statically proves a closed socket
    cannot be passed to `Send`.
 
-Two functions are marked `{:extern}` (`RealToString`, `IntToString`): their
-implementations live outside Dafny, but their contracts (non-empty result) are
-assumed and enforced at every call site.
+Three groups of declarations are marked `{:extern}`: `RealToString` and
+`IntToString` (in `Packet.dfy`) and the `UDPTransport` class — `Open`, `Send`,
+`Close` — (in `Transport.dfy`). Their contracts are assumed via `{:axiom}` and
+enforced at every call site; Go implementations live in the `shim/` tree.
 
 ## Prerequisites
 
@@ -81,8 +92,9 @@ dafny verify src/Packet.dfy
 
 ## Building / compiling
 
-Target language is **Go**. The extern functions (`RealToString`, `IntToString`)
-are implemented in `shim/PacketExterns.go`.
+Target language is **Go**. Packet externs (`RealToString`, `IntToString`) are in
+`shim/PacketExterns.go`; transport externs (`UDPTransport`) are in
+`shim/transport/TransportExtern.go`.
 
 ### Prerequisites
 
@@ -157,8 +169,8 @@ at or below 8 192 avoids silent agent-side truncation.
 | `Close()`   | `isOpen`      | `!isOpen`      |
 
 `ModelTransport` is a concrete, verifiable witness that the lifecycle contracts
-are satisfiable. `UDPTransport` (in `shim/TransportExtern.go`) is the real
-UDP-socket implementation.
+are satisfiable. `UDPTransport` (in `shim/transport/TransportExtern.go`) is the
+real UDP-socket implementation.
 
 ### Usage example
 
