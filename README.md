@@ -143,10 +143,13 @@ with no `calc` hints required.
 ### Extern functions
 
 Two functions are marked `{:extern} {:axiom}` (`RealToString`, `IntToString`): their
-implementations live outside Dafny. Their contracts (non-empty result, no `'|'` or `':'`
-characters) are axiomatised and enforced at every call site — `ValidValue` requires the
-same char exclusions, so Dafny statically rejects any value that could corrupt the wire
-format.
+implementations live outside Dafny. Their contracts are assumed as axioms and enforced
+at every call site:
+
+- `RealToString` — result is non-empty and contains none of `'|'`, `':'`, `','`, `'#'`
+  (wire-format delimiters). This matches the `ValidValue` predicate and prevents a
+  real-valued metric from corrupting the packet structure.
+- `IntToString` — result is non-empty and contains none of `'|'` or `':'`.
 
 ## Prerequisites
 

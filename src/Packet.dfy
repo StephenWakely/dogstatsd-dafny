@@ -12,7 +12,7 @@ module Packet {
   // Verified separately; the ensures clause is the contract we rely on.
   function {:extern} {:axiom} RealToString(r: real): string
     ensures |RealToString(r)| > 0
-    ensures forall i :: 0 <= i < |RealToString(r)| ==> RealToString(r)[i] != '|' && RealToString(r)[i] != ':'
+    ensures forall i :: 0 <= i < |RealToString(r)| ==> RealToString(r)[i] != '|' && RealToString(r)[i] != ':' && RealToString(r)[i] != ',' && RealToString(r)[i] != '#'
 
   // Extern: serialize an integer as its decimal string representation.
   function {:extern} {:axiom} IntToString(n: int): string
