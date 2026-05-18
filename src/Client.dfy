@@ -109,4 +109,134 @@ module Client {
     PacketNonEmpty(e);
     BuildPacket(e)
   }
+
+  // Build a validated timer Envelope.
+  function TimerEnvelope(name: string, value: real,
+                          tags: seq<string>, cfg: Config): Envelope
+    requires ValidMetricName(name)
+    requires Tags.ValidTags(tags)
+    requires ValidConfig(cfg)
+    ensures ValidEnvelope(TimerEnvelope(name, value, tags, cfg))
+  {
+    var fullName := ApplyNamespace(cfg.namespace, name);
+    var merged   := MergeTags(cfg.defaultTags, tags);
+    Envelope(
+      name       := fullName,
+      value      := RealToString(value),
+      metricType := Timer,
+      sampleRate := cfg.sampleRate,
+      tags       := merged
+    )
+  }
+
+  // Serialize a timer to its wire-format packet string.
+  function TimerPacket(name: string, value: real,
+                        tags: seq<string>, cfg: Config): string
+    requires ValidMetricName(name)
+    requires Tags.ValidTags(tags)
+    requires ValidConfig(cfg)
+    ensures |TimerPacket(name, value, tags, cfg)| > 0
+  {
+    var e := TimerEnvelope(name, value, tags, cfg);
+    PacketNonEmpty(e);
+    BuildPacket(e)
+  }
+
+  // Build a validated histogram Envelope.
+  function HistogramEnvelope(name: string, value: real,
+                              tags: seq<string>, cfg: Config): Envelope
+    requires ValidMetricName(name)
+    requires Tags.ValidTags(tags)
+    requires ValidConfig(cfg)
+    ensures ValidEnvelope(HistogramEnvelope(name, value, tags, cfg))
+  {
+    var fullName := ApplyNamespace(cfg.namespace, name);
+    var merged   := MergeTags(cfg.defaultTags, tags);
+    Envelope(
+      name       := fullName,
+      value      := RealToString(value),
+      metricType := Histogram,
+      sampleRate := cfg.sampleRate,
+      tags       := merged
+    )
+  }
+
+  // Serialize a histogram to its wire-format packet string.
+  function HistogramPacket(name: string, value: real,
+                            tags: seq<string>, cfg: Config): string
+    requires ValidMetricName(name)
+    requires Tags.ValidTags(tags)
+    requires ValidConfig(cfg)
+    ensures |HistogramPacket(name, value, tags, cfg)| > 0
+  {
+    var e := HistogramEnvelope(name, value, tags, cfg);
+    PacketNonEmpty(e);
+    BuildPacket(e)
+  }
+
+  // Build a validated set Envelope. Set values are arbitrary non-empty strings.
+  function SetEnvelope(name: string, value: string,
+                        tags: seq<string>, cfg: Config): Envelope
+    requires ValidMetricName(name)
+    requires ValidValue(value)
+    requires Tags.ValidTags(tags)
+    requires ValidConfig(cfg)
+    ensures ValidEnvelope(SetEnvelope(name, value, tags, cfg))
+  {
+    var fullName := ApplyNamespace(cfg.namespace, name);
+    var merged   := MergeTags(cfg.defaultTags, tags);
+    Envelope(
+      name       := fullName,
+      value      := value,
+      metricType := Set,
+      sampleRate := cfg.sampleRate,
+      tags       := merged
+    )
+  }
+
+  // Serialize a set metric to its wire-format packet string.
+  function SetPacket(name: string, value: string,
+                      tags: seq<string>, cfg: Config): string
+    requires ValidMetricName(name)
+    requires ValidValue(value)
+    requires Tags.ValidTags(tags)
+    requires ValidConfig(cfg)
+    ensures |SetPacket(name, value, tags, cfg)| > 0
+  {
+    var e := SetEnvelope(name, value, tags, cfg);
+    PacketNonEmpty(e);
+    BuildPacket(e)
+  }
+
+  // Build a validated distribution Envelope.
+  function DistributionEnvelope(name: string, value: real,
+                                 tags: seq<string>, cfg: Config): Envelope
+    requires ValidMetricName(name)
+    requires Tags.ValidTags(tags)
+    requires ValidConfig(cfg)
+    ensures ValidEnvelope(DistributionEnvelope(name, value, tags, cfg))
+  {
+    var fullName := ApplyNamespace(cfg.namespace, name);
+    var merged   := MergeTags(cfg.defaultTags, tags);
+    Envelope(
+      name       := fullName,
+      value      := RealToString(value),
+      metricType := Distribution,
+      sampleRate := cfg.sampleRate,
+      tags       := merged
+    )
+  }
+
+  // Serialize a distribution to its wire-format packet string.
+  function DistributionPacket(name: string, value: real,
+                               tags: seq<string>, cfg: Config): string
+    requires ValidMetricName(name)
+    requires Tags.ValidTags(tags)
+    requires ValidConfig(cfg)
+    ensures |DistributionPacket(name, value, tags, cfg)| > 0
+  {
+    var e := DistributionEnvelope(name, value, tags, cfg);
+    PacketNonEmpty(e);
+    BuildPacket(e)
+  }
 }

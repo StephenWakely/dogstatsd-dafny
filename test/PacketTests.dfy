@@ -63,4 +63,61 @@ module PacketTests {
     var e := GaugeEnvelope(name, value, [], TestCfg);
     PacketColonAfterName(e);
   }
+
+  // Timer packet with no tags and sample rate 1.0 must end with "|ms".
+  lemma TimerPacketHasCorrectSuffix(name: string, value: real)
+    requires ValidMetricName(name)
+    ensures var p := TimerPacket(name, value, [], TestCfg);
+            |p| >= 3 && p[|p|-3..] == "|ms"
+  {
+    TestCfgIsValid();
+    var e := TimerEnvelope(name, value, [], TestCfg);
+    var p  := BuildPacket(e);
+    assert e.sampleRate == 1.0;
+    assert e.tags == [];
+    FullSampleRateNoAtSign(e);
+  }
+
+  // Histogram packet with no tags and sample rate 1.0 must end with "|h".
+  lemma HistogramPacketHasCorrectSuffix(name: string, value: real)
+    requires ValidMetricName(name)
+    ensures var p := HistogramPacket(name, value, [], TestCfg);
+            |p| >= 2 && p[|p|-2..] == "|h"
+  {
+    TestCfgIsValid();
+    var e := HistogramEnvelope(name, value, [], TestCfg);
+    var p  := BuildPacket(e);
+    assert e.sampleRate == 1.0;
+    assert e.tags == [];
+    FullSampleRateNoAtSign(e);
+  }
+
+  // Set packet with no tags and sample rate 1.0 must end with "|s".
+  lemma SetPacketHasCorrectSuffix(name: string, value: string)
+    requires ValidMetricName(name)
+    requires ValidValue(value)
+    ensures var p := SetPacket(name, value, [], TestCfg);
+            |p| >= 2 && p[|p|-2..] == "|s"
+  {
+    TestCfgIsValid();
+    var e := SetEnvelope(name, value, [], TestCfg);
+    var p  := BuildPacket(e);
+    assert e.sampleRate == 1.0;
+    assert e.tags == [];
+    FullSampleRateNoAtSign(e);
+  }
+
+  // Distribution packet with no tags and sample rate 1.0 must end with "|d".
+  lemma DistributionPacketHasCorrectSuffix(name: string, value: real)
+    requires ValidMetricName(name)
+    ensures var p := DistributionPacket(name, value, [], TestCfg);
+            |p| >= 2 && p[|p|-2..] == "|d"
+  {
+    TestCfgIsValid();
+    var e := DistributionEnvelope(name, value, [], TestCfg);
+    var p  := BuildPacket(e);
+    assert e.sampleRate == 1.0;
+    assert e.tags == [];
+    FullSampleRateNoAtSign(e);
+  }
 }
