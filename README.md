@@ -26,12 +26,14 @@ DogStatsD wire format:
 
 ```
 src/
-  Metric.dfy    — metric types, name / value / sample-rate predicates
-  Tags.dfy      — tag validation, join, serialize
-  Packet.dfy    — packet builder + structural lemmas
-  Client.dfy    — public API (CounterPacket, GaugePacket, …)
+  Metric.dfy     — metric types, name / value / sample-rate predicates
+  Tags.dfy       — tag validation, join, serialize
+  Packet.dfy     — packet builder + structural lemmas
+  Transport.dfy  — abstract UDP send interface with connection lifecycle
+  Client.dfy     — public API (CounterPacket, GaugePacket, …)
 test/
-  PacketTests.dfy — proven properties of the packet format
+  PacketTests.dfy    — proven properties of the packet format
+  TransportTests.dfy — lifecycle and closed-socket invariant proofs
 dfyconfig.toml
 ```
 
@@ -48,6 +50,13 @@ Correctness is enforced at three levels:
    - `PacketPipeAfterValue` — `|` type-delimiter is always present.
    - `FullSampleRateNoAtSign` — `@` section absent when `sampleRate == 1.0`.
    - `SerializeTagsNonEmptyStartsWithPipeHash` — tag section always starts `|#`.
+   - `BuildPacketFitsInUDP` — packet built from a `ValidEnvelope` satisfies the
+     8 192-byte agent limit when field sizes are bounded at the call site.
+4. **Trait contracts** (`ITransport`) — connection lifecycle enforced by ghost
+   state: `Open` requires closed, `Send` requires open, `Close` requires open.
+   `ModelTransport` is a concrete witness that the three contracts are jointly
+   satisfiable. `CannotSendOnClosedSocket` statically proves a closed socket
+   cannot be passed to `Send`.
 
 Two functions are marked `{:extern}` (`RealToString`, `IntToString`): their
 implementations live outside Dafny, but their contracts (non-empty result) are
@@ -87,9 +96,10 @@ make build
 ```
 
 This:
-1. Copies `shim/PacketExterns.go` into the generated `src/Packet-go/src/Packet/` directory.
+1. Copies `shim/PacketExterns.go` and `shim/TransportExtern.go` into the generated
+   `src/Packet-go/src/Packet/` directory.
 2. Runs `dafny build --target go src/Packet.dfy`, which translates Dafny → Go and
-   compiles the whole package (the shim is already in place).
+   compiles the whole package (the shims are already in place).
 
 ### Run extern unit tests
 
@@ -117,6 +127,68 @@ which, while not wire-format delimiters, are not clean decimal output. The shim
 detects this by checking for a leading `(` and falls back to `big.Rat.FloatString(17)`,
 producing a 17-digit decimal approximation with only digits, `.`, and optionally `-`.
 
+## Transport
+
+`src/Transport.dfy` defines `ITransport`, an abstract UDP send interface.
+`shim/TransportExtern.go` is the concrete Go implementation.
+
+**Send semantics**: synchronous fire-and-forget. `Send` blocks until the OS
+socket buffer accepts the datagram, then returns without waiting for delivery
+confirmation. UDP packets may be silently dropped; DogStatsD treats loss as
+acceptable. Synchronous send keeps the spec and every client implementation
+simple — no callbacks, futures, or retry loops.
+
+**Packet size limit**: `MAX_PACKET_SIZE = 8192` bytes. The Datadog Agent
+processes packets in 8 KB chunks; the true UDP ceiling is 65 507 bytes. Staying
+at or below 8 192 avoids silent agent-side truncation.
+
+**Lifecycle** (enforced by ghost field `isOpen`):
+
+| Transition   | Requires      | Ensures        |
+|-------------|---------------|----------------|
+| `Open()`    | `!isOpen`     | `isOpen`       |
+| `Send(p)`   | `isOpen`      | `isOpen`       |
+| `Close()`   | `isOpen`      | `!isOpen`      |
+
+`ModelTransport` is a concrete, verifiable witness that the lifecycle contracts
+are satisfiable. `UDPTransport` (in `shim/TransportExtern.go`) is the real
+UDP-socket implementation.
+
+### Usage example
+
+```go
+import (
+    Transport "path/to/generated/Transport"
+    _dafny "dafny"
+)
+
+t := Transport.New_UDPTransport_()
+t.Open()
+defer t.Close()
+
+packet := _dafny.UnicodeSeqOfUtf8Bytes("http.requests:1|c|#env:prod")
+t.Send(packet)
+```
+
+**Configuration**: `UDPTransport` reads two environment variables at `Open()` time:
+
+| Variable        | Default       | Description                  |
+|-----------------|---------------|------------------------------|
+| `DOGSTATSD_HOST` | `127.0.0.1`  | StatsD agent hostname or IP  |
+| `DOGSTATSD_PORT` | `8125`       | StatsD agent UDP port        |
+
+```bash
+# Send to a remote agent
+DOGSTATSD_HOST=statsd.internal DOGSTATSD_PORT=8125 ./my-app
+```
+
+### Smoke test
+
+```bash
+# Start a local DogStatsD agent on :8125, then:
+DOGSTATSD_HOST=127.0.0.1 DOGSTATSD_PORT=8125 make smoke
+```
+
 ## Extending
 
 To add a new metric type (e.g. `Distribution` already exists; add `Event`):
@@ -125,3 +197,10 @@ To add a new metric type (e.g. `Distribution` already exists; add `Event`):
 2. Add its suffix to `TypeSuffix`.
 3. Add a builder function in `Client.dfy` following the `CounterEnvelope` pattern.
 4. Add a test lemma in `test/PacketTests.dfy`.
+
+To add a concrete transport backend:
+
+1. Implement `ITransport` in your target language via `{:extern}`.
+2. Ensure the extern `Send` body only runs when `isOpen` (Dafny's precondition
+   guarantees this statically; the shim can assert it at runtime as a sanity check).
+3. Add the shim file alongside the compiled output and link it during `dafny build`.
