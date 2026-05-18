@@ -72,13 +72,50 @@ dafny verify src/Packet.dfy
 
 ## Building / compiling
 
-Dafny can compile to several target languages. The extern functions
-(`RealToString`, `IntToString`) must be provided by the target-language shim.
+Target language is **Go**. The extern functions (`RealToString`, `IntToString`)
+are implemented in `shim/PacketExterns.go`.
+
+### Prerequisites
+
+- [Dafny 4.x](https://github.com/dafny-lang/dafny/releases) with Go compiler support
+- Go 1.21+
+
+### Build
 
 ```bash
-# Example: compile to C#
-dafny build --target:cs src/Client.dfy
+make build
 ```
+
+This:
+1. Copies `shim/PacketExterns.go` into the generated `src/Packet-go/src/Packet/` directory.
+2. Runs `dafny build --target go src/Packet.dfy`, which translates Dafny → Go and
+   compiles the whole package (the shim is already in place).
+
+### Run extern unit tests
+
+```bash
+make test
+```
+
+Tests are in `shim/PacketExterns_test.go`. They verify that `RealToString` and
+`IntToString` never emit the DogStatsD wire-format delimiters (`|`, `:`, `,`, `#`)
+for representative inputs including zero, negative values, non-terminating decimals
+(1/3, 2/3), and large integers.
+
+### Extern shim details
+
+`shim/PacketExterns.go` implements two `{:extern}` functions from `src/Packet.dfy`:
+
+| Function | Contract | Implementation |
+|----------|----------|----------------|
+| `RealToString(r: real): string` | Non-empty; no `\|`, `:`, `,`, `#` | `_dafny.Real.String()` for terminating decimals; `big.Rat.FloatString(17)` fallback for non-terminating denominators |
+| `IntToString(n: int): string` | Non-empty; no `\|`, `:`, `,`, `#` | `_dafny.Int.String()` (decimal digits + optional leading `-`) |
+
+**Non-terminating decimal fallback:** `_dafny.Real.String()` returns `"(N.0 / D.0)"`
+when the denominator is not of the form 2^a × 5^b. That form contains `(`, `/`, ` `
+which, while not wire-format delimiters, are not clean decimal output. The shim
+detects this by checking for a leading `(` and falls back to `big.Rat.FloatString(17)`,
+producing a 17-digit decimal approximation with only digits, `.`, and optionally `-`.
 
 ## Extending
 

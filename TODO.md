@@ -103,13 +103,12 @@ DogStatsD accepts multiple metrics in a single UDP datagram separated by `'\n'`.
 project to compile and run, supply concrete implementations in the chosen
 target language.
 
-- [ ] **Decide compilation target**: Go, C#, Java, or Python — pick one and
-  record it in `README.md`
-- [ ] Implement `RealToString` in target language; confirm it produces no
-  `'|'` / `':'` / `','` chars (matching the tightened spec)
-- [ ] Implement `IntToString`; handle negative integers and zero
-- [ ] Add a companion shim file (e.g. `shim/PacketExterns.cs`) and document
-  how to link it during `dafny build`
+- [x] **Decide compilation target**: Go — recorded in `README.md`
+- [x] Implement `RealToString` in Go (`shim/PacketExterns.go`); confirmed no
+  `'|'` / `':'` / `','` / `'#'` via unit tests in `shim/PacketExterns_test.go`
+- [x] Implement `IntToString`; handles negative integers and zero
+- [x] Companion shim at `shim/PacketExterns.go`; `make build` copies it into the
+  generated Go package before `dafny build --target go`
 
 ## 8. Transport layer
 
