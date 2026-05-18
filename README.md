@@ -57,7 +57,7 @@ src/
   Metric.dfy    — metric types, name / value / sample-rate predicates
   Tags.dfy      — tag validation, join, serialize
   Packet.dfy    — packet builder + structural lemmas
-  Client.dfy    — public API (CounterPacket, GaugePacket, TimerPacket, HistogramPacket, SetPacket, …)
+  Client.dfy    — public API (CounterPacket, GaugePacket, TimerPacket, HistogramPacket, SetPacket, DistributionPacket, …)
   Event.dfy     — event datatype, ValidEvent predicate, BuildEventPacket + lemmas
 test/
   PacketTests.dfy — proven properties of the metric packet format
@@ -268,7 +268,7 @@ Go is the chosen compilation target. The Datadog Agent and its DogStatsD pipelin
 | Timer        | `ms`   | `TimerEnvelope`, `TimerPacket`                 |
 | Histogram    | `h`    | `HistogramEnvelope`, `HistogramPacket`         |
 | Set          | `s`    | (not yet implemented)                          |
-| Distribution | `d`    | (not yet implemented)                          |
+| Distribution | `d`    | `DistributionEnvelope`, `DistributionPacket`   |
 
 Timer values represent durations in milliseconds (passed as `real`).
 
@@ -281,9 +281,11 @@ Timer values represent durations in milliseconds (passed as `real`).
 3. If the value type has extra constraints (like Set's `ValidSetValue`), add a
    predicate in `Metric.dfy` and a bridging lemma (e.g. `ValidSetValueImpliesValidValue`).
 4. Add `<Type>Envelope` and `<Type>Packet` functions in `Client.dfy` following the
-   `CounterEnvelope` / `HistogramEnvelope` / `SetEnvelope` pattern. The envelope builder
-   must carry `ensures ValidEnvelope(result)`; the packet builder must carry `ensures |result| > 0`.
-5. Add test lemmas in `test/PacketTests.dfy` (suffix check, colon check).
+   `CounterEnvelope` / `HistogramEnvelope` / `SetEnvelope` / `DistributionEnvelope` pattern.
+   The envelope builder must carry `ensures ValidEnvelope(result)`; the packet builder must
+   carry `ensures |result| > 0`.
+5. Add at least two test lemmas in `test/PacketTests.dfy`: one proving the correct
+   type-suffix character(s) and one proving `:` is present.
 
 Run `dafny verify dfyconfig.toml` after each step — contracts fail fast.
 
