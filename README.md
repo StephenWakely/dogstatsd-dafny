@@ -82,7 +82,7 @@ dafny build --target:cs src/Client.dfy
 
 ## Compilation Target
 
-Go is the chosen compilation target. The Datadog Agent and its DogStatsD pipeline are written in Go, making Go the natural deployment environment for this client. Dafny 4.x has a stable Go backend with functional extern support, and the two extern functions (`RealToString`, `IntToString`) map directly to Go standard-library calls — `strconv.FormatFloat` and `strconv.Itoa` — making the required shim trivial to write and audit. C# has the most mature Dafny extern story but does not fit the deployment environment; Java and Python backends are less mature and equally mismatched for this use case.
+Go is the chosen compilation target. The Datadog Agent and its DogStatsD pipeline are written in Go, making Go the natural deployment environment for this client. Dafny 4.x has a stable Go backend with functional extern support, and the two extern functions (`RealToString`, `IntToString`) map to Go's `math/big` and `strconv` packages via a small shim — Dafny's Go runtime represents `int` as `_dafny.Int` (`*big.Int`) and `real` as `_dafny.Reali` (`*big.Rat`), so the shim performs the necessary intermediate conversions before formatting, making it simple to write and audit. C# has the most mature Dafny extern story but does not fit the deployment environment; Java and Python backends are less mature and equally mismatched for this use case.
 
 ## Extending
 
