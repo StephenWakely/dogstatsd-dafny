@@ -50,8 +50,14 @@ Correctness is enforced at three levels:
    - `SerializeTagsNonEmptyStartsWithPipeHash` — tag section always starts `|#`.
 
 Two functions are marked `{:extern}` (`RealToString`, `IntToString`): their
-implementations live outside Dafny, but their contracts (non-empty result) are
-assumed and enforced at every call site.
+implementations live outside Dafny, but their contracts are assumed as axioms
+and enforced at every call site:
+
+- `RealToString` — result is non-empty and contains none of `'|'`, `':'`,
+  `','`, `'#'` (wire-format delimiters). This matches the `ValidValue`
+  predicate and prevents a real-valued metric from corrupting the packet
+  structure.
+- `IntToString` — result is non-empty.
 
 ## Prerequisites
 

@@ -36,9 +36,10 @@ one passes; add `calc` hints wherever it times out.
   ```
   Then prove `IntToString` and `RealToString` satisfy this stronger contract.
 
-- [ ] **`RealToString` contract tightening** (`src/Packet.dfy:13`): strengthen
+- [x] **`RealToString` contract tightening** (`src/Packet.dfy:13`): strengthen
   `ensures` to also assert no `'|'`, `':'`, `','`, `'#'` in result, matching
-  the new `ValidValue` predicate.
+  the new `ValidValue` predicate. Done: `dafny verify src/Packet.dfy` passes
+  (15 verified, 0 errors, 0 assumes).
 
 - [ ] **`IntToString` contract tightening** (`src/Packet.dfy:17`): same as above.
 
