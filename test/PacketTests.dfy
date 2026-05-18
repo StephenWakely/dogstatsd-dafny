@@ -63,4 +63,28 @@ module PacketTests {
     var e := GaugeEnvelope(name, value, [], TestCfg);
     PacketColonAfterName(e);
   }
+
+  // Histogram packet with no tags and sample rate 1.0 must end with "|h".
+  lemma HistogramPacketHasCorrectSuffix(name: string, value: real)
+    requires ValidMetricName(name)
+    ensures var p := HistogramPacket(name, value, [], TestCfg);
+            |p| >= 2 && p[|p|-2..] == "|h"
+  {
+    TestCfgIsValid();
+    var e := HistogramEnvelope(name, value, [], TestCfg);
+    var p  := BuildPacket(e);
+    assert e.sampleRate == 1.0;
+    assert e.tags == [];
+    FullSampleRateNoAtSign(e);
+  }
+
+  // Histogram packet must contain ':' (separating name from value).
+  lemma HistogramPacketContainsColon(name: string, value: real)
+    requires ValidMetricName(name)
+    ensures ':' in HistogramPacket(name, value, [], TestCfg)
+  {
+    TestCfgIsValid();
+    var e := HistogramEnvelope(name, value, [], TestCfg);
+    PacketColonAfterName(e);
+  }
 }
