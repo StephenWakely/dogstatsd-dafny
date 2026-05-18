@@ -22,6 +22,21 @@ DogStatsD wire format:
 | `sampleRate`  | `@0.1`            | Omitted when 1.0                   |
 | `tags`        | `#env:prod,host:web01` | Omitted when empty            |
 
+### Batching
+
+Multiple metrics can be packed into a single UDP datagram by joining serialized
+packets with `'\n'`:
+
+```
+metric1:1|c\nmetric2:3.14|g|#env:prod
+```
+
+Constraints:
+- No individual packet may contain `'\n'` (receivers split on `'\n'`).
+- Total batch size must not exceed `MAX_PACKET_SIZE` (65507 bytes — IPv4 UDP
+  max payload after IP+UDP headers).
+- Each packet must be non-empty.
+
 ## Project layout
 
 ```
@@ -29,9 +44,11 @@ src/
   Metric.dfy    — metric types, name / value / sample-rate predicates
   Tags.dfy      — tag validation, join, serialize
   Packet.dfy    — packet builder + structural lemmas
+  Batch.dfy     — multi-metric batching (BuildBatch, BatchContainsAllPackets)
   Client.dfy    — public API (CounterPacket, GaugePacket, …)
 test/
   PacketTests.dfy — proven properties of the packet format
+  BatchTests.dfy  — proven properties of batch construction
 dfyconfig.toml
 ```
 
@@ -48,6 +65,10 @@ Correctness is enforced at three levels:
    - `PacketPipeAfterValue` — `|` type-delimiter is always present.
    - `FullSampleRateNoAtSign` — `@` section absent when `sampleRate == 1.0`.
    - `SerializeTagsNonEmptyStartsWithPipeHash` — tag section always starts `|#`.
+   - `BatchContainsAllPackets` — every input packet appears verbatim in the batch
+     output at the byte offset given by `BatchOffset(packets, i)`.
+   - `EmptyBatch` / `SingleElementBatch` — edge-case identities for 0- and 1-packet
+     inputs.
 
 Two functions are marked `{:extern}` (`RealToString`, `IntToString`): their
 implementations live outside Dafny, but their contracts (non-empty result) are

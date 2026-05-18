@@ -33,10 +33,16 @@ not just working code. Every non-trivial property should be expressed as a
 Metric  →  Tags  →  Packet  →  Client
                               ↑
                         PacketTests
+
+Batch   (standalone — no dependency on Packet/Client)
+  ↑
+BatchTests
 ```
 
-Only add new dependencies along this direction. Circular includes will break
-Dafny's module system.
+`Batch` is intentionally self-contained. It works on pre-serialized `string`
+packets and does not import `Packet` or `Metric`. Only add new dependencies
+along the established direction. Circular includes will break Dafny's module
+system.
 
 ## How to verify
 
@@ -57,6 +63,28 @@ Verification must pass with **zero errors, zero warnings** before any commit.
    builder.
 4. `test/PacketTests.dfy` — add at least one structural lemma proving the packet
    has the correct type suffix.
+
+## Working with Batch.dfy
+
+`src/Batch.dfy` contains three interconnected definitions; keep them in sync:
+
+- `TotalSize(packets)` — computes the serialized byte length including `'\n'`
+  separators. Must be called in `BuildBatch` and `BatchOffset` to satisfy
+  termination / size bounds.
+- `BuildBatch(packets)` — the public function. Its postcondition
+  `|BuildBatch(packets)| == TotalSize(packets)` is the bridge that lets
+  `BatchContainsAllPackets` reason about slice positions.
+- `BatchOffset(packets, i)` — ghost function; must stay consistent with
+  `BuildBatch`. If you change the separator or layout, update both.
+
+`ConcatSlice` is a helper lemma proving `(a + b)[|a|+k .. |a|+k+n] == b[k..k+n]`.
+It is not exported but is load-bearing for `BatchContainsAllPackets`. Do not
+remove it.
+
+Both preconditions — `|packets[i]| > 0` and `'\n' !in packets[i]` — must be
+forwarded from any caller that passes output of `BuildPacket` into `BuildBatch`.
+`BuildPacket` does not yet carry `ensures '\n' !in result`; add that lemma
+before wiring the two modules together.
 
 ## Extern implementations
 
