@@ -109,4 +109,36 @@ module Client {
     PacketNonEmpty(e);
     BuildPacket(e)
   }
+
+  // Build a validated histogram Envelope.
+  function HistogramEnvelope(name: string, value: real,
+                              tags: seq<string>, cfg: Config): Envelope
+    requires ValidMetricName(name)
+    requires Tags.ValidTags(tags)
+    requires ValidConfig(cfg)
+    ensures ValidEnvelope(HistogramEnvelope(name, value, tags, cfg))
+  {
+    var fullName := ApplyNamespace(cfg.namespace, name);
+    var merged   := MergeTags(cfg.defaultTags, tags);
+    Envelope(
+      name       := fullName,
+      value      := RealToString(value),
+      metricType := Histogram,
+      sampleRate := cfg.sampleRate,
+      tags       := merged
+    )
+  }
+
+  // Serialize a histogram to its wire-format packet string.
+  function HistogramPacket(name: string, value: real,
+                            tags: seq<string>, cfg: Config): string
+    requires ValidMetricName(name)
+    requires Tags.ValidTags(tags)
+    requires ValidConfig(cfg)
+    ensures |HistogramPacket(name, value, tags, cfg)| > 0
+  {
+    var e := HistogramEnvelope(name, value, tags, cfg);
+    PacketNonEmpty(e);
+    BuildPacket(e)
+  }
 }
