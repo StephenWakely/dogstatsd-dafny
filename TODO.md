@@ -21,13 +21,11 @@ one passes; add `calc` hints wherever it times out.
 
 ## 2. Spec gaps in existing modules
 
-- [ ] **`ApplyNamespace` correctness** (`src/Client.dfy:37`): when `ns` is
-  non-empty, `ns + name` is not guaranteed to be a `ValidMetricName` (e.g.
-  `ns = "myapp"`, `name = "req"` → `"myappreq"` works by accident, but
-  `ns = "myapp-"` → invalid trailing `-`). Options:
-  - Require `ns` ends with `'.'` and prove `ValidMetricName(ns + name)`, or
-  - Add an `ensures ValidMetricName(ApplyNamespace(ns, name))` and tighten the
-    `requires` to enforce a `'.'`-terminated namespace.
+- [x] **`ApplyNamespace` correctness** (`src/Client.dfy:37`): chose Option A —
+  `requires |ns| == 0 || (ValidMetricName(ns) && ns[|ns|-1] == '.')` plus
+  `ensures ValidMetricName(ApplyNamespace(ns, name))`. Proven via `ValidMetricNameConcat`.
+  `ValidConfig` enforces the same invariant on `cfg.namespace` so all call sites
+  satisfy the new `requires` without extra annotation.
 
 - [ ] **`ValidValue` is too weak** (`src/Metric.dfy:43`): currently just `|v| > 0`.
   A value containing `'|'` or `':'` would corrupt the packet. Add:

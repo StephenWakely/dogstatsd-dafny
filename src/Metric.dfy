@@ -43,4 +43,19 @@ module Metric {
   predicate ValidValue(v: string) {
     |v| > 0
   }
+
+  // Concatenation of two valid metric name strings is a valid metric name.
+  lemma ValidMetricNameConcat(a: string, b: string)
+    requires |a| == 0 || ValidMetricName(a)
+    requires ValidMetricName(b)
+    ensures ValidMetricName(a + b)
+  {
+    forall i | 0 <= i < |a + b| ensures ValidNameChar((a + b)[i]) {
+      if i < |a| {
+        assert (a + b)[i] == a[i];
+      } else {
+        assert (a + b)[i] == b[i - |a|];
+      }
+    }
+  }
 }

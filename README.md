@@ -35,6 +35,26 @@ test/
 dfyconfig.toml
 ```
 
+## Namespace convention
+
+`Config.namespace` must be either empty (`""`) or a dot-terminated string whose
+characters are all valid metric-name characters (e.g. `"myapp."`, `"infra.k8s."`).
+
+This invariant is enforced in two places:
+
+- `ValidConfig` requires `|ns| == 0 || (ValidMetricName(ns) && ns[|ns|-1] == '.')`.
+- `ApplyNamespace` carries the same `requires` clause, so Dafny statically
+  rejects any call site that might pass a non-terminated namespace.
+
+The postcondition `ensures ValidMetricName(ApplyNamespace(ns, name))` is proven
+via the `ValidMetricNameConcat` lemma in `Metric.dfy`, which shows that
+concatenating two strings with only valid name characters produces a string with
+only valid name characters.
+
+**Rationale:** requiring a trailing `'.'` is the simplest invariant that makes
+`ns + name` trivially valid — no scanning of the concatenated string is needed,
+and the contract is self-documenting at the call site.
+
 ## Verification approach
 
 Correctness is enforced at three levels:

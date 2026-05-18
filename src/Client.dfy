@@ -18,7 +18,8 @@ module Client {
   predicate ValidConfig(cfg: Config) {
     |cfg.host| > 0 &&
     0 < cfg.port < 65536 &&
-    (|cfg.namespace| == 0 || ValidMetricName(cfg.namespace)) &&
+    // Namespace must end with '.' when non-empty (e.g. "myapp.") so ns+name stays a valid metric name.
+    (|cfg.namespace| == 0 || (ValidMetricName(cfg.namespace) && cfg.namespace[|cfg.namespace|-1] == '.')) &&
     Tags.ValidTags(cfg.defaultTags) &&
     ValidSampleRate(cfg.sampleRate)
   }
@@ -34,13 +35,18 @@ module Client {
   }
 
   // Apply namespace prefix when configured.
+  // ns must end with '.' (e.g. "myapp.") or be empty; this ensures ns+name is still a valid metric name.
   function ApplyNamespace(ns: string, name: string): string
     requires |name| > 0
-    requires |ns| == 0 || ValidMetricName(ns)
+    requires |ns| == 0 || (ValidMetricName(ns) && ns[|ns|-1] == '.')
     requires ValidMetricName(name)
+    ensures ValidMetricName(ApplyNamespace(ns, name))
     ensures |ApplyNamespace(ns, name)| > 0
   {
-    if |ns| == 0 then name else ns + name
+    if |ns| == 0 then name
+    else
+      ValidMetricNameConcat(ns, name);
+      ns + name
   }
 
   // --- Metric helpers ---
