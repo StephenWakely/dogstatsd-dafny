@@ -39,8 +39,9 @@ module Metric {
     ensures |TypeSuffix(t)| > 0
   {}
 
-  // A value string must be non-empty (e.g. "42", "3.14", "-7").
+  // A value string must be non-empty and must not contain '|' or ':',
+  // which are wire-format delimiters.
   predicate ValidValue(v: string) {
-    |v| > 0
+    |v| > 0 && forall i :: 0 <= i < |v| ==> v[i] != '|' && v[i] != ':'
   }
 }
