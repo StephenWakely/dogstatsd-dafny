@@ -16,6 +16,7 @@ module Packet {
   // Extern: serialize an integer as its decimal string representation.
   function {:extern} IntToString(n: int): string
     ensures |IntToString(n)| > 0
+    ensures forall i :: 0 <= i < |IntToString(n)| ==> IntToString(n)[i] != '|' && IntToString(n)[i] != ':' && IntToString(n)[i] != ',' && IntToString(n)[i] != '#'
 
   // "|@<rate>" section; omitted when sample rate is 1.0 (no sampling).
   function SampleRateSection(r: real): string
