@@ -68,6 +68,32 @@ module Transport {
       ensures  !isOpen
   }
 
+  // UDPTransport: concrete UDP-socket implementation.
+  // Bodies are provided by shim/TransportExtern.go; {:axiom} trusts postconditions.
+  // Configuration: reads DOGSTATSD_HOST (default "127.0.0.1") and
+  //   DOGSTATSD_PORT (default "8125") environment variables at Open() time.
+  class {:extern "Transport", "UDPTransport"} UDPTransport extends ITransport {
+    constructor {:extern} {:axiom} ()
+      ensures !isOpen
+
+    method {:extern} {:axiom} Open()
+      requires !isOpen
+      modifies this
+      ensures  isOpen
+
+    method {:extern} {:axiom} Send(packet: string)
+      requires isOpen
+      requires |packet| > 0
+      requires PacketFitsInUDP(packet)
+      modifies this
+      ensures  isOpen
+
+    method {:extern} {:axiom} Close()
+      requires isOpen
+      modifies this
+      ensures  !isOpen
+  }
+
   // ModelTransport proves the lifecycle contracts are satisfiable.
   // All three methods satisfy their pre/postconditions by construction.
   class ModelTransport extends ITransport {

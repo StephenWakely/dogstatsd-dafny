@@ -11,3 +11,7 @@ src/obj/
 # Test project build artifacts
 test-shim/bin/
 test-shim/obj/
+
+src/out-go/
+src/*.a
+smoke

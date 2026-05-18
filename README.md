@@ -85,7 +85,17 @@ test/
   EventTests.dfy      — proven properties of the event packet format
   BatchTests.dfy      — proven properties of batch construction
   TransportTests.dfy  — lifecycle and closed-socket invariant proofs
+shim/
+  PacketExterns.go              — Go extern: RealToString, IntToString
+  PacketExterns_test.go         — unit tests for serialization
+  transport/
+    TransportExtern.go          — Go extern: UDPTransport Open/Send/Close
+    TransportExtern_test.go     — unit tests for lifecycle guards
+cmd/
+  smoke/
+    main.go                     — manual smoke test (sends one metric to local agent)
 dfyconfig.toml
+Makefile
 ```
 
 ## Namespace convention
@@ -170,7 +180,12 @@ with no `calc` hints required.
 
 ### Extern functions
 
-Two functions are marked `{:extern} {:axiom}` (`RealToString`, `IntToString`): their
+Three groups of declarations are marked `{:extern}`: `RealToString` and
+`IntToString` (in `Packet.dfy`) and the `UDPTransport` class — `Open`, `Send`,
+`Close` — (in `Transport.dfy`). Their contracts are assumed via `{:axiom}` and
+enforced at every call site; Go implementations live in the `shim/` tree.
+
+`RealToString` and `IntToString` are marked `{:extern} {:axiom}`: their
 implementations live outside Dafny. Their contracts are assumed as axioms and enforced
 at every call site:
 
@@ -275,6 +290,10 @@ dafny verify --allow-external-contracts src/Packet.dfy
 
 ## Building with Externs
 
+Target language is **Go**. Packet externs (`RealToString`, `IntToString`) are in
+`shim/PacketExterns.go`; transport externs (`UDPTransport`) are in
+`shim/transport/TransportExtern.go`.
+
 Two functions in `src/Packet.dfy` are marked `{:extern}`:
 
 | Function | Contract |
@@ -322,9 +341,12 @@ dafny run --target:cs --allow-external-contracts test/IntToStringTest.dfy
 Go is the chosen compilation target. The Datadog Agent and its DogStatsD pipeline are written in Go, making Go the natural deployment environment for this client. Dafny 4.x has a stable Go backend with functional extern support, and the two extern functions (`RealToString`, `IntToString`) map to Go's `math/big` and `strconv` packages via a small shim — Dafny's Go runtime represents `int` as `_dafny.Int` (`*big.Int`) and `real` as `_dafny.Reali` (`*big.Rat`), so the shim performs the necessary intermediate conversions before formatting, making it simple to write and audit. C# has the most mature Dafny extern story but does not fit the deployment environment; Java and Python backends are less mature and equally mismatched for this use case.
 
 This:
-1. Copies `shim/PacketExterns.go` into the generated `src/Packet-go/src/Packet/` directory.
-2. Runs `dafny build --target go src/Packet.dfy`, which translates Dafny → Go and
-   compiles the whole package (the shim is already in place).
+1. Runs `dafny translate go src/Transport.dfy` — translates Dafny → Go for all
+   modules (Transport, Packet, Metric, Tags) into `src/out-go/`.
+2. Copies the Dafny Go runtime (`dafny`, `System_`) from the Dafny installation.
+3. Copies `shim/PacketExterns.go` → `src/out-go/src/Packet/` and
+   `shim/transport/TransportExtern.go` → `src/out-go/src/Transport/`.
+4. Runs `go build Transport` to compile the whole package.
 
 ### Run extern unit tests
 
@@ -332,10 +354,14 @@ This:
 make test
 ```
 
-Tests are in `shim/PacketExterns_test.go`. They verify that `RealToString` and
-`IntToString` never emit the DogStatsD wire-format delimiters (`|`, `:`, `,`, `#`)
-for representative inputs including zero, negative values, non-terminating decimals
+`shim/PacketExterns_test.go` verifies that `RealToString` and `IntToString`
+never emit the DogStatsD wire-format delimiters (`|`, `:`, `,`, `#`) for
+representative inputs including zero, negative values, non-terminating decimals
 (1/3, 2/3), and large integers.
+
+`shim/transport/TransportExtern_test.go` verifies the runtime lifecycle guards:
+double `Open()` panics with `"socket already open"`, and double `Close()` panics
+with `"socket already closed"`.
 
 ### Extern shim details
 
@@ -368,6 +394,7 @@ Timer values represent durations in milliseconds (passed as `real`).
 ## Transport
 
 `src/Transport.dfy` defines `ITransport`, an abstract UDP send interface.
+`shim/transport/TransportExtern.go` is the concrete Go implementation.
 
 **Send semantics**: synchronous fire-and-forget. `Send` blocks until the OS
 socket buffer accepts the datagram, then returns without waiting for delivery
@@ -388,7 +415,43 @@ at or below 8 192 avoids silent agent-side truncation.
 | `Close()`   | `isOpen`      | `!isOpen`      |
 
 `ModelTransport` is a concrete, verifiable witness that the lifecycle contracts
-are satisfiable. Extern subclasses supply the real socket I/O body.
+are satisfiable. `UDPTransport` (in `shim/transport/TransportExtern.go`) is the
+real UDP-socket implementation. Extern subclasses supply the real socket I/O body.
+
+### Usage example
+
+```go
+import (
+    Transport "path/to/generated/Transport"
+    _dafny "dafny"
+)
+
+t := Transport.New_UDPTransport_()
+t.Open()
+defer t.Close()
+
+packet := _dafny.UnicodeSeqOfUtf8Bytes("http.requests:1|c|#env:prod")
+t.Send(packet)
+```
+
+**Configuration**: `UDPTransport` reads two environment variables at `Open()` time:
+
+| Variable        | Default       | Description                  |
+|-----------------|---------------|------------------------------|
+| `DOGSTATSD_HOST` | `127.0.0.1`  | StatsD agent hostname or IP  |
+| `DOGSTATSD_PORT` | `8125`       | StatsD agent UDP port        |
+
+```bash
+# Send to a remote agent
+DOGSTATSD_HOST=statsd.internal DOGSTATSD_PORT=8125 ./my-app
+```
+
+### Smoke test
+
+```bash
+# Start a local DogStatsD agent on :8125, then:
+DOGSTATSD_HOST=127.0.0.1 DOGSTATSD_PORT=8125 make smoke
+```
 
 ## Extending
 
