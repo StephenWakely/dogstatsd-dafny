@@ -49,15 +49,15 @@ one passes; add `calc` hints wherever it times out.
 
 ## 3. Missing metric type builders
 
-`Client.dfy` only exposes `Counter` and `Gauge`. Add the remaining types,
+`Client.dfy` exposes `Counter`, `Gauge`, and `Distribution`. Add the remaining types,
 each with an `*Envelope` function (verified `ensures ValidEnvelope`) and a
 `*Packet` function (verified `ensures |result| > 0`):
 
 - [ ] `TimerEnvelope` / `TimerPacket` — value is a duration in milliseconds
 - [ ] `HistogramEnvelope` / `HistogramPacket`
 - [ ] `SetEnvelope` / `SetPacket` — value is an arbitrary string member
-- [ ] `DistributionEnvelope` / `DistributionPacket`
-- [ ] Add a test lemma in `test/PacketTests.dfy` for each new type confirming
+- [x] `DistributionEnvelope` / `DistributionPacket` — implemented with `ensures ValidEnvelope` and `ensures |result| > 0`; test lemmas `DistributionPacketHasCorrectSuffix` and `DistributionPacketContainsColon` added
+- [ ] Add a test lemma in `test/PacketTests.dfy` for each remaining new type confirming
   the correct type-suffix character(s) appear in the packet
 
 ## 4. DogStatsD protocol extensions

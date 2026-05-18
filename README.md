@@ -29,11 +29,44 @@ src/
   Metric.dfy    — metric types, name / value / sample-rate predicates
   Tags.dfy      — tag validation, join, serialize
   Packet.dfy    — packet builder + structural lemmas
-  Client.dfy    — public API (CounterPacket, GaugePacket, …)
+  Client.dfy    — public API (CounterPacket, GaugePacket, DistributionPacket, …)
 test/
   PacketTests.dfy — proven properties of the packet format
 dfyconfig.toml
 ```
+
+## Public API
+
+`Client.dfy` exposes three metric builders, each with machine-checked contracts:
+
+| Builder | Value type | Wire suffix | Ensures |
+|---|---|---|---|
+| `CounterEnvelope` / `CounterPacket` | `int` | `c` | `ValidEnvelope` / `\|result\| > 0` |
+| `GaugeEnvelope` / `GaugePacket` | `real` | `g` | `ValidEnvelope` / `\|result\| > 0` |
+| `DistributionEnvelope` / `DistributionPacket` | `real` | `d` | `ValidEnvelope` / `\|result\| > 0` |
+
+All builders share the same signature shape:
+
+```dafny
+function <Type>Envelope(name: string, value: <T>,
+                        tags: seq<string>, cfg: Config): Envelope
+  requires ValidMetricName(name)
+  requires Tags.ValidTags(tags)
+  requires ValidConfig(cfg)
+  ensures ValidEnvelope(<Type>Envelope(...))
+
+function <Type>Packet(name: string, value: <T>,
+                      tags: seq<string>, cfg: Config): string
+  requires ValidMetricName(name)
+  requires Tags.ValidTags(tags)
+  requires ValidConfig(cfg)
+  ensures |<Type>Packet(...)| > 0
+```
+
+`DistributionEnvelope` / `DistributionPacket` use the DogStatsD `d` suffix per
+[the DogStatsD spec](https://docs.datadoghq.com/developers/dogstatsd/datagram_shell/).
+Distribution metrics are aggregated server-side across all hosts, unlike Histogram
+which aggregates per host.
 
 ## Verification approach
 
@@ -48,6 +81,8 @@ Correctness is enforced at three levels:
    - `PacketPipeAfterValue` — `|` type-delimiter is always present.
    - `FullSampleRateNoAtSign` — `@` section absent when `sampleRate == 1.0`.
    - `SerializeTagsNonEmptyStartsWithPipeHash` — tag section always starts `|#`.
+   - `DistributionPacketHasCorrectSuffix` — Distribution packet ends with `|d`.
+   - `DistributionPacketContainsColon` — `:` separator always present.
 
 Two functions are marked `{:extern}` (`RealToString`, `IntToString`): their
 implementations live outside Dafny, but their contracts (non-empty result) are
@@ -82,9 +117,11 @@ dafny build --target:cs src/Client.dfy
 
 ## Extending
 
-To add a new metric type (e.g. `Distribution` already exists; add `Event`):
+To add a new metric type (e.g. `Event`):
 
 1. Add a variant to `MetricType` in `Metric.dfy`.
 2. Add its suffix to `TypeSuffix`.
-3. Add a builder function in `Client.dfy` following the `CounterEnvelope` pattern.
-4. Add a test lemma in `test/PacketTests.dfy`.
+3. Add `<Type>Envelope` and `<Type>Packet` in `Client.dfy` following the
+   `DistributionEnvelope` / `DistributionPacket` pattern.
+4. Add at least two test lemmas in `test/PacketTests.dfy`: one proving the
+   correct type-suffix character(s) and one proving `:` is present.
