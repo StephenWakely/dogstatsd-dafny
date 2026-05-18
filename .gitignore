@@ -1,1 +1,13 @@
 .worktrees
+
+# Dafny build output (generated C# and compiled binaries)
+src/Client.cs
+src/Client.csproj
+src/Client.deps.json
+src/Client.dll
+src/Client.pdb
+src/obj/
+
+# Test project build artifacts
+test-shim/bin/
+test-shim/obj/

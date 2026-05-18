@@ -69,18 +69,22 @@ Constraints:
 
 ```
 src/
-  Metric.dfy     — metric types, name / value / sample-rate predicates
-  Tags.dfy       — tag validation, join, serialize
-  Packet.dfy     — packet builder + structural lemmas
-  Batch.dfy      — multi-metric batching (BuildBatch, BatchContainsAllPackets)
-  Transport.dfy  — abstract UDP send interface with connection lifecycle
-  Client.dfy     — public API (CounterPacket, GaugePacket, TimerPacket, HistogramPacket, SetPacket, DistributionPacket, …)
-  Event.dfy      — event datatype, ValidEvent predicate, BuildEventPacket + lemmas
+  Metric.dfy          — metric types, name / value / sample-rate predicates
+  Tags.dfy            — tag validation, join, serialize
+  Packet.dfy          — packet builder + structural lemmas
+  Batch.dfy           — multi-metric batching (BuildBatch, BatchContainsAllPackets)
+  Transport.dfy       — abstract UDP send interface with connection lifecycle
+  Client.dfy          — public API (CounterPacket, GaugePacket, TimerPacket, HistogramPacket, SetPacket, DistributionPacket, …)
+  Event.dfy           — event datatype, ValidEvent predicate, BuildEventPacket + lemmas
+  Directory.Build.props — auto-includes C# shim in MSBuild (no csproj edits needed)
+shim/
+  PacketExterns.go    — Go implementations of RealToString and IntToString (primary target)
+  PacketExterns.cs    — C# implementations of RealToString and IntToString (alternative)
 test/
-  PacketTests.dfy    — proven properties of the metric packet format
-  EventTests.dfy     — proven properties of the event packet format
-  BatchTests.dfy     — proven properties of batch construction
-  TransportTests.dfy — lifecycle and closed-socket invariant proofs
+  PacketTests.dfy     — proven properties of the metric packet format
+  EventTests.dfy      — proven properties of the event packet format
+  BatchTests.dfy      — proven properties of batch construction
+  TransportTests.dfy  — lifecycle and closed-socket invariant proofs
 dfyconfig.toml
 ```
 
@@ -269,17 +273,25 @@ To verify a single file:
 dafny verify --allow-external-contracts src/Packet.dfy
 ```
 
-## Building / compiling
+## Building with Externs
 
-Target language is **Go**. The extern functions (`RealToString`, `IntToString`)
-are implemented in `shim/PacketExterns.go`.
+Two functions in `src/Packet.dfy` are marked `{:extern}`:
 
-### Prerequisites
+| Function | Contract |
+|----------|----------|
+| `RealToString(r: real): string` | `\|result\| > 0`, no `\|`, `:`, `,`, `#` |
+| `IntToString(n: int): string` | `\|result\| > 0`, no `\|`, `:` |
+
+### Go (primary target)
+
+Implementations are in `shim/PacketExterns.go`.
+
+#### Prerequisites
 
 - [Dafny 4.x](https://github.com/dafny-lang/dafny/releases) with Go compiler support
 - Go 1.21+
 
-### Build
+#### Build
 
 ```bash
 make build
