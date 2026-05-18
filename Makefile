@@ -32,6 +32,8 @@ build:
 test: build
 	cp shim/PacketExterns_test.go $(GO_PKG)/PacketExterns_test.go
 	GO111MODULE=off GOPATH=$(GOPATH_) $(GO) test Packet -v
+	cp shim/transport/TransportExtern_test.go $(GO_TRANSPORT)/TransportExtern_test.go
+	GO111MODULE=off GOPATH=$(GOPATH_) $(GO) test Transport -v
 
 # Send a test metric to a local DogStatsD agent on localhost:8125.
 # Requires a running agent; use DOGSTATSD_HOST/DOGSTATSD_PORT to override.
