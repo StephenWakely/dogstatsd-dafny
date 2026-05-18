@@ -92,16 +92,21 @@ The protocol supports two additional payload types not yet modelled:
 - [x] No `assume` introduced in `Packet.dfy` (one `assume` in test lemma for
   extern `IntToString` length — unavoidable without a Dafny-visible bound)
 
-## 6. Multi-metric batching
+## 6. Multi-metric batching ✓
 
 DogStatsD accepts multiple metrics in a single UDP datagram separated by `'\n'`.
 
-- [ ] Add `src/Batch.dfy` with:
+- [x] Add `src/Batch.dfy` with:
   - `BuildBatch(packets: seq<string>): string` — newline-joins validated packets
   - `ensures |BuildBatch(packets)| <= MAX_PACKET_SIZE`  (with appropriate `requires`)
   - `lemma BatchContainsAllPackets` — each input packet appears as a substring
     of the batch output
-- [ ] Add test lemmas for the empty batch and single-element batch edge cases
+- [x] Add test lemmas for the empty batch and single-element batch edge cases
+  (see `test/BatchTests.dfy`)
+
+Remaining gap: `BuildPacket` in `Packet.dfy` does not yet carry
+`ensures '\n' !in result`. Add that lemma before passing `BuildPacket` output
+directly into `BuildBatch`.
 
 ## 7. Extern implementations
 

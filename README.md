@@ -50,6 +50,21 @@ The critical invariant — machine-checked by `LengthFieldsCorrect` — is that
 `title.len` and `text.len` in the header equal the actual lengths of the `title`
 and `text` fields in the payload.
 
+### Batching
+
+Multiple metrics can be packed into a single UDP datagram by joining serialized
+packets with `'\n'`:
+
+```
+metric1:1|c\nmetric2:3.14|g|#env:prod
+```
+
+Constraints:
+- No individual packet may contain `'\n'` (receivers split on `'\n'`).
+- Total batch size must not exceed `MAX_PACKET_SIZE` (65507 bytes — IPv4 UDP
+  max payload after IP+UDP headers).
+- Each packet must be non-empty.
+
 ## Project layout
 
 ```
@@ -57,12 +72,14 @@ src/
   Metric.dfy     — metric types, name / value / sample-rate predicates
   Tags.dfy       — tag validation, join, serialize
   Packet.dfy     — packet builder + structural lemmas
+  Batch.dfy      — multi-metric batching (BuildBatch, BatchContainsAllPackets)
   Transport.dfy  — abstract UDP send interface with connection lifecycle
   Client.dfy     — public API (CounterPacket, GaugePacket, TimerPacket, HistogramPacket, SetPacket, DistributionPacket, …)
   Event.dfy      — event datatype, ValidEvent predicate, BuildEventPacket + lemmas
 test/
   PacketTests.dfy    — proven properties of the metric packet format
   EventTests.dfy     — proven properties of the event packet format
+  BatchTests.dfy     — proven properties of batch construction
   TransportTests.dfy — lifecycle and closed-socket invariant proofs
 dfyconfig.toml
 ```
