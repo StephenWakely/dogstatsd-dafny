@@ -55,11 +55,11 @@ each with an `*Envelope` function (verified `ensures ValidEnvelope`) and a
 `*Packet` function (verified `ensures |result| > 0`):
 
 - [x] `TimerEnvelope` / `TimerPacket` — value is a duration in milliseconds
-- [ ] `HistogramEnvelope` / `HistogramPacket`
+- [x] `HistogramEnvelope` / `HistogramPacket`
 - [ ] `SetEnvelope` / `SetPacket` — value is an arbitrary string member
 - [ ] `DistributionEnvelope` / `DistributionPacket`
-- [ ] Add a test lemma in `test/PacketTests.dfy` for each new type confirming
-  the correct type-suffix character(s) appear in the packet
+- [x] `HistogramPacketHasCorrectSuffix` and `HistogramPacketContainsColon` added
+  to `test/PacketTests.dfy` — remaining types (Timer, Set, Distribution) still needed
 
 ## 4. DogStatsD protocol extensions
 
