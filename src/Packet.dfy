@@ -10,12 +10,12 @@ module Packet {
 
   // Extern: serialize a real value as its decimal string representation.
   // Verified separately; the ensures clause is the contract we rely on.
-  function {:extern} RealToString(r: real): string
+  function {:extern} {:axiom} RealToString(r: real): string
     ensures |RealToString(r)| > 0
     ensures forall i :: 0 <= i < |RealToString(r)| ==> RealToString(r)[i] != '|' && RealToString(r)[i] != ':' && RealToString(r)[i] != ',' && RealToString(r)[i] != '#'
 
   // Extern: serialize an integer as its decimal string representation.
-  function {:extern} IntToString(n: int): string
+  function {:extern} {:axiom} IntToString(n: int): string
     ensures |IntToString(n)| > 0
 
   // "|@<rate>" section; omitted when sample rate is 1.0 (no sampling).
