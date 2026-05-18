@@ -85,6 +85,67 @@ dafny build --target:cs --allow-external-contracts src/Client.dfy
 The `--allow-external-contracts` flag tells Dafny's verifier that the extern
 postconditions are trusted (the shim upholds them by construction).
 
+## C# extern shim (`shim/PacketExterns.cs`)
+
+Both `{:extern}` functions declared in `src/Packet.dfy` are implemented in
+`shim/PacketExterns.cs` under `namespace Packet` / `class __default` (the
+naming convention Dafny requires for top-level module externs).
+
+### `IntToString`
+
+```csharp
+public static Dafny.ISequence<Dafny.Rune> IntToString(BigInteger n)
+    => Dafny.Sequence<Dafny.Rune>.UnicodeFromString(n.ToString());
+```
+
+`System.Numerics.BigInteger.ToString()` produces standard decimal notation:
+
+| Input | Output |
+|-------|--------|
+| `0` | `"0"` |
+| `1` | `"1"` |
+| `-1` | `"-1"` |
+| `-100` | `"-100"` |
+| `9223372036854775807` (2⁶³−1) | `"9223372036854775807"` |
+
+The output never contains `'|'`, `':'`, `','`, or `'#'`, satisfying the
+tightened Dafny spec. The result is always non-empty, upholding
+`ensures |IntToString(n)| > 0`.
+
+### `RealToString`
+
+```csharp
+public static Dafny.ISequence<Dafny.Rune> RealToString(Dafny.BigRational r)
+    => Dafny.Sequence<Dafny.Rune>.UnicodeFromString(r.ToString());
+```
+
+`Dafny.BigRational.ToString()` produces `"numerator/denominator"` for
+non-integer values and a plain decimal string for integers. The result is
+always non-empty, satisfying `ensures |RealToString(r)| > 0`.
+
+### Wiring
+
+`src/Directory.Build.props` adds `shim/PacketExterns.cs` to the Compile item
+group of every MSBuild project under `src/`. The shim is therefore included
+automatically by `dafny build` — no manual `.csproj` edits required.
+
+## Running the runtime tests
+
+`test/IntToStringTest.dfy` is an executable Dafny program that exercises
+`IntToString` against all acceptance-criteria inputs and checks that no
+forbidden characters appear in any result.
+
+```bash
+# Build and run the IntToString runtime tests
+dafny run --target:cs --allow-external-contracts test/IntToStringTest.dfy
+```
+
+Expected output:
+
+```
+IntToString: all tests passed
+```
+
 ## Extending
 
 To add a new metric type (e.g. `Distribution` already exists; add `Event`):
