@@ -108,6 +108,7 @@ module PacketTests {
     BuildPacketFitsInUDP(e);
   }
 
+
   // Timer packet with no tags and sample rate 1.0 must end with "|ms".
   lemma TimerPacketHasCorrectSuffix(name: string, value: real)
     requires ValidMetricName(name)
@@ -131,6 +132,7 @@ module PacketTests {
     var e := TimerEnvelope(name, value, [], TestCfg);
     PacketColonAfterName(e);
   }
+
 
   // Histogram packet with no tags and sample rate 1.0 must end with "|h".
   lemma HistogramPacketHasCorrectSuffix(name: string, value: real)
@@ -182,6 +184,7 @@ module PacketTests {
     PacketColonAfterName(e);
   }
 
+
   // Distribution packet with no tags and sample rate 1.0 must end with "|d".
   lemma DistributionPacketHasCorrectSuffix(name: string, value: real)
     requires ValidMetricName(name)
@@ -190,6 +193,7 @@ module PacketTests {
   {
     TestCfgIsValid();
     var e := DistributionEnvelope(name, value, [], TestCfg);
+    var p  := BuildPacket(e);
     assert e.sampleRate == 1.0;
     assert e.tags == [];
     FullSampleRateNoAtSign(e);
