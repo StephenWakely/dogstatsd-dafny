@@ -63,4 +63,28 @@ module PacketTests {
     var e := GaugeEnvelope(name, value, [], TestCfg);
     PacketColonAfterName(e);
   }
+
+  // Timer packet with no tags and sample rate 1.0 must end with "|ms".
+  lemma TimerPacketHasCorrectSuffix(name: string, value: real)
+    requires ValidMetricName(name)
+    ensures var p := TimerPacket(name, value, [], TestCfg);
+            |p| >= 3 && p[|p|-3..] == "|ms"
+  {
+    TestCfgIsValid();
+    var e := TimerEnvelope(name, value, [], TestCfg);
+    var p  := BuildPacket(e);
+    assert e.sampleRate == 1.0;
+    assert e.tags == [];
+    FullSampleRateNoAtSign(e);
+  }
+
+  // Timer packet must contain ':' (separating name from value).
+  lemma TimerPacketContainsColon(name: string, value: real)
+    requires ValidMetricName(name)
+    ensures ':' in TimerPacket(name, value, [], TestCfg)
+  {
+    TestCfgIsValid();
+    var e := TimerEnvelope(name, value, [], TestCfg);
+    PacketColonAfterName(e);
+  }
 }
