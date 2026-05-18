@@ -1,0 +1,139 @@
+# TODO
+
+Tasks required to get this project to a shippable, fully-verified state.
+Ordered roughly by dependency — complete earlier sections before later ones.
+
+---
+
+## 1. Verification: discharge existing lemmas
+
+Several lemma bodies in `src/Packet.dfy` are empty and rely on Dafny's SMT
+backend to close the goal automatically. Run `dafny verify` and confirm each
+one passes; add `calc` hints wherever it times out.
+
+- [ ] `PacketPrefixIsName` — prove `(a + b)[..n] == a` for the name prefix
+- [ ] `PacketColonAfterName` — prove index `|name|` of the concatenation is `':'`
+- [ ] `PacketPipeAfterValue` — prove index `|name| + 1 + |value|` is `'|'`
+- [ ] `PacketTypeAfterPipe` — prove the type-suffix slice equals `TypeSuffix(t)`
+- [ ] `FullSampleRateNoAtSign` — prove the exact packet string when `sampleRate == 1.0` and `tags == []`
+- [ ] `CounterPacketHasCorrectSuffix` in `test/PacketTests.dfy` — the proof calls `FullSampleRateNoAtSign` but still needs to derive `p[|p|-2..] == "|c"` from the resulting equality; add the missing step
+- [ ] `TestCfgIsValid` in `test/PacketTests.dfy` — confirm Dafny evaluates the `const` fields without a hint; add one if needed
+
+## 2. Spec gaps in existing modules
+
+- [ ] **`ApplyNamespace` correctness** (`src/Client.dfy:37`): when `ns` is
+  non-empty, `ns + name` is not guaranteed to be a `ValidMetricName` (e.g.
+  `ns = "myapp"`, `name = "req"` → `"myappreq"` works by accident, but
+  `ns = "myapp-"` → invalid trailing `-`). Options:
+  - Require `ns` ends with `'.'` and prove `ValidMetricName(ns + name)`, or
+  - Add an `ensures ValidMetricName(ApplyNamespace(ns, name))` and tighten the
+    `requires` to enforce a `'.'`-terminated namespace.
+
+- [ ] **`ValidValue` is too weak** (`src/Metric.dfy:43`): currently just `|v| > 0`.
+  A value containing `'|'` or `':'` would corrupt the packet. Add:
+  ```
+  forall i :: 0 <= i < |v| ==> v[i] != '|' && v[i] != ':'
+  ```
+  Then prove `IntToString` and `RealToString` satisfy this stronger contract.
+
+- [ ] **`RealToString` contract tightening** (`src/Packet.dfy:13`): strengthen
+  `ensures` to also assert no `'|'`, `':'`, `','`, `'#'` in result, matching
+  the new `ValidValue` predicate.
+
+- [ ] **`IntToString` contract tightening** (`src/Packet.dfy:17`): same as above.
+
+- [ ] **Tag structural validation** (`src/Tags.dfy`): `ValidTag` accepts any
+  non-empty string without forbidden chars — it does not enforce `key:value`
+  structure. Decide whether to require exactly one `':'` per tag (Datadog
+  convention) or keep it permissive. Document the decision.
+
+## 3. Missing metric type builders
+
+`Client.dfy` only exposes `Counter` and `Gauge`. Add the remaining types,
+each with an `*Envelope` function (verified `ensures ValidEnvelope`) and a
+`*Packet` function (verified `ensures |result| > 0`):
+
+- [ ] `TimerEnvelope` / `TimerPacket` — value is a duration in milliseconds
+- [ ] `HistogramEnvelope` / `HistogramPacket`
+- [ ] `SetEnvelope` / `SetPacket` — value is an arbitrary string member
+- [ ] `DistributionEnvelope` / `DistributionPacket`
+- [ ] Add a test lemma in `test/PacketTests.dfy` for each new type confirming
+  the correct type-suffix character(s) appear in the packet
+
+## 4. DogStatsD protocol extensions
+
+The protocol supports two additional payload types not yet modelled:
+
+- [ ] **Service checks** — wire format:
+  `_sc|<name>|<status>[|d:<timestamp>][|h:<hostname>][|#<tags>][|m:<message>]`
+  - Add `src/ServiceCheck.dfy` with `ServiceCheckStatus` datatype (0–3), a
+    `ValidServiceCheck` predicate, `BuildServiceCheckPacket`, and structural
+    lemmas mirroring those in `Packet.dfy`
+
+- [ ] **Events** — wire format:
+  `_e{<title.len>,<text.len>}:<title>|<text>[|d:...][|h:...][|p:...][|t:...][|#tags]`
+  - Add `src/Event.dfy` with `EventPriority` / `EventAlertType` datatypes,
+    `ValidEvent`, `BuildEventPacket`, and the proven property that the length
+    fields in `_e{n,m}` match `|title|` and `|text|`
+
+## 5. Packet size enforcement
+
+`MAX_PACKET_SIZE` is declared in `Packet.dfy` but never used.
+
+- [ ] Add predicate `PacketFitsInUDP(p: string): bool` — `|p| <= MAX_PACKET_SIZE`
+- [ ] Add `ensures PacketFitsInUDP(BuildPacket(e))` as an optional postcondition
+  or a separate lemma that callers can invoke when they need the bound
+- [ ] Document that 8192 bytes is the agent-local limit; the true UDP max is
+  65507 bytes — pick one and note the rationale
+
+## 6. Multi-metric batching
+
+DogStatsD accepts multiple metrics in a single UDP datagram separated by `'\n'`.
+
+- [ ] Add `src/Batch.dfy` with:
+  - `BuildBatch(packets: seq<string>): string` — newline-joins validated packets
+  - `ensures |BuildBatch(packets)| <= MAX_PACKET_SIZE`  (with appropriate `requires`)
+  - `lemma BatchContainsAllPackets` — each input packet appears as a substring
+    of the batch output
+- [ ] Add test lemmas for the empty batch and single-element batch edge cases
+
+## 7. Extern implementations
+
+`RealToString` and `IntToString` in `Packet.dfy` are `{:extern}`. For the
+project to compile and run, supply concrete implementations in the chosen
+target language.
+
+- [ ] **Decide compilation target**: Go, C#, Java, or Python — pick one and
+  record it in `README.md`
+- [ ] Implement `RealToString` in target language; confirm it produces no
+  `'|'` / `':'` / `','` chars (matching the tightened spec)
+- [ ] Implement `IntToString`; handle negative integers and zero
+- [ ] Add a companion shim file (e.g. `shim/PacketExterns.cs`) and document
+  how to link it during `dafny build`
+
+## 8. Transport layer
+
+No UDP send capability exists yet.
+
+- [ ] Add `src/Transport.dfy` with an abstract `method Send(packet: string)`
+  that has `requires |packet| > 0 && |packet| <= MAX_PACKET_SIZE`
+- [ ] Implement UDP send in the target-language shim (extern method)
+- [ ] Add connection lifecycle: `Open`, `Send`, `Close` with appropriate
+  pre/postconditions (e.g. can only `Send` after `Open` succeeds)
+- [ ] Decide whether to expose synchronous or async send; document the choice
+
+## 9. CI
+
+- [ ] Add `.github/workflows/verify.yml` (or equivalent) that runs
+  `dafny verify dfyconfig.toml` on every push and PR
+- [ ] Fail CI if verification produces any error or warning
+- [ ] Pin the Dafny version in CI to avoid silent spec-breakage on upstream
+  verifier changes
+
+## 10. Final polish
+
+- [ ] Run `dafny verify dfyconfig.toml` with zero errors and zero warnings
+- [ ] Ensure no `assume` without a `// TODO: prove` comment remains in any `.dfy` file
+- [ ] Confirm `README.md` build/verify instructions are accurate against the
+  final file layout
+- [ ] Add a `CHANGELOG.md` entry or git tag marking the first verifiable release
