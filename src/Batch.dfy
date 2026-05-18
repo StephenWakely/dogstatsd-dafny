@@ -13,6 +13,8 @@ module Batch {
 
   // Serialized size of a batch: packet lengths plus '\n' separators.
   function TotalSize(packets: seq<string>): nat
+    requires forall i :: 0 <= i < |packets| ==> |packets[i]| > 0
+    requires forall i :: 0 <= i < |packets| ==> '\n' !in packets[i]
     decreases |packets|
   {
     if |packets| == 0 then 0
@@ -22,13 +24,18 @@ module Batch {
 
   // TotalSize of the tail is strictly smaller when |packets| >= 2.
   lemma TotalSizeTail(packets: seq<string>)
+    requires forall i :: 0 <= i < |packets| ==> |packets[i]| > 0
+    requires forall i :: 0 <= i < |packets| ==> '\n' !in packets[i]
     requires |packets| >= 2
     ensures TotalSize(packets[1..]) < TotalSize(packets)
   {}
 
   // Join packets with '\n', producing a single DogStatsD batch datagram.
+  // Requires no packet contains '\n': receivers split on '\n', so an embedded
+  // newline would corrupt the batch framing.
   function BuildBatch(packets: seq<string>): string
     requires forall i :: 0 <= i < |packets| ==> |packets[i]| > 0
+    requires forall i :: 0 <= i < |packets| ==> '\n' !in packets[i]
     requires TotalSize(packets) <= MAX_PACKET_SIZE
     ensures |BuildBatch(packets)| == TotalSize(packets)
     ensures |BuildBatch(packets)| <= MAX_PACKET_SIZE
@@ -44,6 +51,7 @@ module Batch {
   // Starting byte offset of packets[i] within the batch datagram.
   ghost function BatchOffset(packets: seq<string>, i: int): nat
     requires forall j :: 0 <= j < |packets| ==> |packets[j]| > 0
+    requires forall j :: 0 <= j < |packets| ==> '\n' !in packets[j]
     requires TotalSize(packets) <= MAX_PACKET_SIZE
     requires 0 <= i < |packets|
     decreases i
@@ -77,6 +85,7 @@ module Batch {
   // Each input packet appears verbatim in the batch at offset BatchOffset(packets, i).
   lemma BatchContainsAllPackets(packets: seq<string>, i: int)
     requires forall j :: 0 <= j < |packets| ==> |packets[j]| > 0
+    requires forall j :: 0 <= j < |packets| ==> '\n' !in packets[j]
     requires TotalSize(packets) <= MAX_PACKET_SIZE
     requires 0 <= i < |packets|
     ensures var k := BatchOffset(packets, i);
@@ -125,6 +134,7 @@ module Batch {
   // Edge case: single-element batch is the packet itself.
   lemma SingleElementBatch(p: string)
     requires |p| > 0
+    requires '\n' !in p
     requires |p| <= MAX_PACKET_SIZE
     ensures BuildBatch([p]) == p
   {}
