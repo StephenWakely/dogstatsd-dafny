@@ -77,15 +77,22 @@ The protocol supports two additional payload types not yet modelled:
     `ValidEvent`, `BuildEventPacket`, and the proven property that the length
     fields in `_e{n,m}` match `|title|` and `|text|`
 
-## 5. Packet size enforcement
+## 5. Packet size enforcement ✓
 
-`MAX_PACKET_SIZE` is declared in `Packet.dfy` but never used.
+`MAX_PACKET_SIZE` wired up in `src/Packet.dfy`.
 
-- [ ] Add predicate `PacketFitsInUDP(p: string): bool` — `|p| <= MAX_PACKET_SIZE`
-- [ ] Add `ensures PacketFitsInUDP(BuildPacket(e))` as an optional postcondition
-  or a separate lemma that callers can invoke when they need the bound
-- [ ] Document that 8192 bytes is the agent-local limit; the true UDP max is
-  65507 bytes — pick one and note the rationale
+- [x] Added predicate `PacketFitsInUDP(p: string)` — `|p| <= MAX_PACKET_SIZE`
+- [x] Added lemma `BuildPacketFitsInUDP(e: Envelope)` — callers invoke it when
+  concrete component-length bounds are known; chosen over an unconditional
+  postcondition on `BuildPacket` to avoid `assume` (extern functions carry no
+  length upper-bound in their Dafny contracts)
+- [x] `MAX_PACKET_SIZE` comment documents that 8192 is the agent-local
+  `dogstatsd_buffer_size` cap; true UDP max of 65507 noted; rationale: agent
+  silently drops packets exceeding its buffer, so 8192 is the binding limit
+- [x] `test/PacketTests.dfy` adds `ShortCounterPacketFitsInUDP` and
+  `FullRateCounterFitsInUDP` lemmas exercising the bound
+- [x] No `assume` introduced in `Packet.dfy` (one `assume` in test lemma for
+  extern `IntToString` length — unavoidable without a Dafny-visible bound)
 
 ## 6. Multi-metric batching
 
