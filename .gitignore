@@ -1,0 +1,3 @@
+src/out-go/
+src/*.a
+smoke
