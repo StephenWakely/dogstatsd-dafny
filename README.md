@@ -45,13 +45,20 @@ Correctness is enforced at three levels:
    prevented from constructing invalid envelopes; callees guarantee packet shape.
 3. **Lemmas** — named theorems proven by Dafny's SMT backend, e.g.
    - `PacketColonAfterName` — the `:` separator is always at position `|name|`.
-   - `PacketPipeAfterValue` — `|` type-delimiter is always present.
+   - `PacketPipeAfterValue` — `|` type-delimiter is always present at `|name| + 1 + |value|`.
+   - `PacketTypeAfterPipe` — the slice immediately after the `|` equals `TypeSuffix(metricType)`.
    - `FullSampleRateNoAtSign` — `@` section absent when `sampleRate == 1.0`.
    - `SerializeTagsNonEmptyStartsWithPipeHash` — tag section always starts `|#`.
 
-Two functions are marked `{:extern}` (`RealToString`, `IntToString`): their
-implementations live outside Dafny, but their contracts (non-empty result) are
-assumed and enforced at every call site.
+   `PacketTypeAfterPipe` discharges automatically: Dafny's SMT backend proves
+   the slice identity directly from `BuildPacket`'s string-concatenation structure,
+   with no `calc` hints required.
+
+Two functions are marked `{:extern} {:axiom}` (`RealToString`, `IntToString`): their
+implementations live outside Dafny. The `{:axiom}` attribute tells Dafny to treat the
+`ensures` clause as an axiom rather than a goal to verify, silencing the warning that
+arises when an `{:extern}` function carries an `ensures` that the verifier cannot check.
+The contract (non-empty result) is still enforced at every call site.
 
 ## Prerequisites
 
