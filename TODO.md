@@ -120,14 +120,14 @@ target language.
 
 ## 8. Transport layer
 
-No UDP send capability exists yet.
-
-- [ ] Add `src/Transport.dfy` with an abstract `method Send(packet: string)`
+- [x] Add `src/Transport.dfy` with an abstract `method Send(packet: string)`
   that has `requires |packet| > 0 && |packet| <= MAX_PACKET_SIZE`
-- [ ] Implement UDP send in the target-language shim (extern method)
-- [ ] Add connection lifecycle: `Open`, `Send`, `Close` with appropriate
+- [x] Add connection lifecycle: `Open`, `Send`, `Close` with appropriate
   pre/postconditions (e.g. can only `Send` after `Open` succeeds)
-- [ ] Decide whether to expose synchronous or async send; document the choice
+- [x] Decide whether to expose synchronous or async send; document the choice
+  (synchronous fire-and-forget, documented in Transport.dfy header comment)
+- [x] Add `test/TransportTests.dfy` with lifecycle and closed-socket lemmas
+- [ ] Implement UDP send in the target-language shim (extern method)
 
 ## 9. CI
 

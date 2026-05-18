@@ -54,14 +54,16 @@ and `text` fields in the payload.
 
 ```
 src/
-  Metric.dfy    — metric types, name / value / sample-rate predicates
-  Tags.dfy      — tag validation, join, serialize
-  Packet.dfy    — packet builder + structural lemmas
-  Client.dfy    — public API (CounterPacket, GaugePacket, TimerPacket, HistogramPacket, SetPacket, DistributionPacket, …)
-  Event.dfy     — event datatype, ValidEvent predicate, BuildEventPacket + lemmas
+  Metric.dfy     — metric types, name / value / sample-rate predicates
+  Tags.dfy       — tag validation, join, serialize
+  Packet.dfy     — packet builder + structural lemmas
+  Transport.dfy  — abstract UDP send interface with connection lifecycle
+  Client.dfy     — public API (CounterPacket, GaugePacket, TimerPacket, HistogramPacket, SetPacket, DistributionPacket, …)
+  Event.dfy      — event datatype, ValidEvent predicate, BuildEventPacket + lemmas
 test/
-  PacketTests.dfy — proven properties of the metric packet format
-  EventTests.dfy  — proven properties of the event packet format
+  PacketTests.dfy    — proven properties of the metric packet format
+  EventTests.dfy     — proven properties of the event packet format
+  TransportTests.dfy — lifecycle and closed-socket invariant proofs
 dfyconfig.toml
 ```
 
@@ -95,6 +97,11 @@ Correctness is enforced at three levels:
    prevented from constructing invalid envelopes or events; callees guarantee
    packet shape.
 3. **Lemmas** — named theorems proven by Dafny's SMT backend.
+4. **Trait contracts** (`ITransport`) — connection lifecycle enforced by ghost
+   state: `Open` requires closed, `Send` requires open, `Close` requires open.
+   `ModelTransport` is a concrete witness that the three contracts are jointly
+   satisfiable. `CannotSendOnClosedSocket` statically proves a closed socket
+   cannot be passed to `Send`.
 
 ### Metric packet lemmas (`src/Packet.dfy`)
 
@@ -329,6 +336,31 @@ producing a 17-digit decimal approximation with only digits, `.`, and optionally
 
 Timer values represent durations in milliseconds (passed as `real`).
 
+## Transport
+
+`src/Transport.dfy` defines `ITransport`, an abstract UDP send interface.
+
+**Send semantics**: synchronous fire-and-forget. `Send` blocks until the OS
+socket buffer accepts the datagram, then returns without waiting for delivery
+confirmation. UDP packets may be silently dropped; DogStatsD treats loss as
+acceptable. Synchronous send keeps the spec and every client implementation
+simple — no callbacks, futures, or retry loops.
+
+**Packet size limit**: `MAX_PACKET_SIZE = 8192` bytes. The Datadog Agent
+processes packets in 8 KB chunks; the true UDP ceiling is 65 507 bytes. Staying
+at or below 8 192 avoids silent agent-side truncation.
+
+**Lifecycle** (enforced by ghost field `isOpen`):
+
+| Transition   | Requires      | Ensures        |
+|-------------|---------------|----------------|
+| `Open()`    | `!isOpen`     | `isOpen`       |
+| `Send(p)`   | `isOpen`      | `isOpen`       |
+| `Close()`   | `isOpen`      | `!isOpen`      |
+
+`ModelTransport` is a concrete, verifiable witness that the lifecycle contracts
+are satisfiable. Extern subclasses supply the real socket I/O body.
+
 ## Extending
 
 ### New metric type
@@ -345,6 +377,15 @@ Timer values represent durations in milliseconds (passed as `real`).
    type-suffix character(s) and one proving `:` is present.
 
 Run `dafny verify dfyconfig.toml` after each step — contracts fail fast.
+
+### New transport backend
+
+To add a concrete transport backend:
+
+1. Implement `ITransport` in your target language via `{:extern}`.
+2. Ensure the extern `Send` body only runs when `isOpen` (Dafny's precondition
+   guarantees this statically; the shim can assert it at runtime as a sanity check).
+3. Add the shim file alongside the compiled output and link it during `dafny build`.
 
 ### New event field
 
