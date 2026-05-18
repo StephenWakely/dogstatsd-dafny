@@ -29,7 +29,7 @@ src/
   Metric.dfy    — metric types, name / value / sample-rate predicates
   Tags.dfy      — tag validation, join, serialize
   Packet.dfy    — packet builder + structural lemmas
-  Client.dfy    — public API (CounterPacket, GaugePacket, …)
+  Client.dfy    — public API (CounterPacket, GaugePacket, HistogramPacket, …)
 test/
   PacketTests.dfy — proven properties of the packet format
 dfyconfig.toml
@@ -86,5 +86,24 @@ To add a new metric type (e.g. `Distribution` already exists; add `Event`):
 
 1. Add a variant to `MetricType` in `Metric.dfy`.
 2. Add its suffix to `TypeSuffix`.
-3. Add a builder function in `Client.dfy` following the `CounterEnvelope` pattern.
-4. Add a test lemma in `test/PacketTests.dfy`.
+3. Add `<Type>Envelope` and `<Type>Packet` functions in `Client.dfy` following the
+   `CounterEnvelope` / `HistogramEnvelope` pattern. The envelope builder must carry
+   `ensures ValidEnvelope(result)`; the packet builder must carry `ensures |result| > 0`.
+4. Add a test lemma in `test/PacketTests.dfy` proving the correct type-suffix appears.
+
+### Histogram
+
+`HistogramEnvelope` and `HistogramPacket` are now available:
+
+```
+HistogramEnvelope(name, value, tags, cfg)  // ensures ValidEnvelope(result)
+HistogramPacket(name, value, tags, cfg)    // ensures |result| > 0
+```
+
+Wire format for a histogram sample:
+
+```
+http.response.size:512.0|h
+```
+
+`value` is a `real`; `TypeSuffix(Histogram)` is `"h"` per the DogStatsD spec.
