@@ -29,12 +29,14 @@ one passes; add `calc` hints wherever it times out.
   - Add an `ensures ValidMetricName(ApplyNamespace(ns, name))` and tighten the
     `requires` to enforce a `'.'`-terminated namespace.
 
-- [ ] **`ValidValue` is too weak** (`src/Metric.dfy:43`): currently just `|v| > 0`.
+- [x] **`ValidValue` is too weak** (`src/Metric.dfy:43`): currently just `|v| > 0`.
   A value containing `'|'` or `':'` would corrupt the packet. Add:
   ```
   forall i :: 0 <= i < |v| ==> v[i] != '|' && v[i] != ':'
   ```
   Then prove `IntToString` and `RealToString` satisfy this stronger contract.
+  **Done** — commit `5c5a8ea`. `{:axiom}` added to both extern functions;
+  char-exclusion postconditions match the new `ValidValue`.
 
 - [ ] **`RealToString` contract tightening** (`src/Packet.dfy:13`): strengthen
   `ensures` to also assert no `'|'`, `':'`, `','`, `'#'` in result, matching
