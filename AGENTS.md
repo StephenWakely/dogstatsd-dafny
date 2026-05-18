@@ -31,8 +31,10 @@ not just working code. Every non-trivial property should be expressed as a
 
 ```
 Metric  →  Tags  →  Packet  →  Client
-                              ↑
-                        PacketTests
+                ↓              ↑
+              Event         PacketTests
+                ↑
+           EventTests
 ```
 
 Only add new dependencies along this direction. Circular includes will break

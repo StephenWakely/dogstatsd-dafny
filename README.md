@@ -8,7 +8,9 @@ contracts (preconditions, postconditions, lemmas).
 
 ## Protocol
 
-DogStatsD wire format:
+### Metrics
+
+DogStatsD metric wire format:
 
 ```
 <name>:<value>|<type>[|@<sampleRate>][|#<tag1>,<tag2>,...]
@@ -22,6 +24,32 @@ DogStatsD wire format:
 | `sampleRate`  | `@0.1`            | Omitted when 1.0                   |
 | `tags`        | `#env:prod,host:web01` | Omitted when empty            |
 
+### Events
+
+DogStatsD event wire format:
+
+```
+_e{<title.len>,<text.len>}:<title>|<text>[|d:<timestamp>][|h:<hostname>][|k:<aggregation_key>][|p:<priority>][|s:<source_type_name>][|t:<alert_type>][|#<tags>]
+```
+
+| Field              | Example              | Notes                                      |
+|--------------------|----------------------|--------------------------------------------|
+| `title.len`        | `4`                  | Byte length of the title field             |
+| `text.len`         | `12`                 | Byte length of the text field              |
+| `title`            | `ping`               | Non-empty; no `\|` characters              |
+| `text`             | `deploy finished`    | May be empty; no `\|` characters           |
+| `d:<timestamp>`    | `d:1716000000`       | Unix timestamp; optional                   |
+| `h:<hostname>`     | `h:web01`            | Optional                                   |
+| `k:<agg_key>`      | `k:my-deploy`        | Aggregation key; optional                  |
+| `p:<priority>`     | `p:normal` / `p:low` | Optional; `Normal` if omitted              |
+| `s:<source>`       | `s:my-app`           | Source type name; optional                 |
+| `t:<alert_type>`   | `t:info`             | `info` / `success` / `warning` / `error`; optional |
+| `#<tags>`          | `#env:prod`          | Same format as metric tags; optional       |
+
+The critical invariant — machine-checked by `LengthFieldsCorrect` — is that
+`title.len` and `text.len` in the header equal the actual lengths of the `title`
+and `text` fields in the payload.
+
 ## Project layout
 
 ```
@@ -30,8 +58,10 @@ src/
   Tags.dfy      — tag validation, join, serialize
   Packet.dfy    — packet builder + structural lemmas
   Client.dfy    — public API (CounterPacket, GaugePacket, …)
+  Event.dfy     — event datatype, ValidEvent predicate, BuildEventPacket + lemmas
 test/
-  PacketTests.dfy — proven properties of the packet format
+  PacketTests.dfy — proven properties of the metric packet format
+  EventTests.dfy  — proven properties of the event packet format
 dfyconfig.toml
 ```
 
@@ -39,15 +69,31 @@ dfyconfig.toml
 
 Correctness is enforced at three levels:
 
-1. **Predicates** (`ValidMetricName`, `ValidTag`, `ValidSampleRate`, …) — define
-   what "valid input" means.
+1. **Predicates** (`ValidMetricName`, `ValidTag`, `ValidSampleRate`, `ValidEvent`, …) —
+   define what "valid input" means.
 2. **Function contracts** (`requires` / `ensures`) — callers are statically
-   prevented from constructing invalid envelopes; callees guarantee packet shape.
-3. **Lemmas** — named theorems proven by Dafny's SMT backend, e.g.
-   - `PacketColonAfterName` — the `:` separator is always at position `|name|`.
-   - `PacketPipeAfterValue` — `|` type-delimiter is always present.
-   - `FullSampleRateNoAtSign` — `@` section absent when `sampleRate == 1.0`.
-   - `SerializeTagsNonEmptyStartsWithPipeHash` — tag section always starts `|#`.
+   prevented from constructing invalid envelopes or events; callees guarantee
+   packet shape.
+3. **Lemmas** — named theorems proven by Dafny's SMT backend.
+
+### Metric packet lemmas (`src/Packet.dfy`)
+
+| Lemma | Property proven |
+|-------|----------------|
+| `PacketColonAfterName` | `:` separator is at position `\|name\|` |
+| `PacketPipeAfterValue` | `\|` type-delimiter is always present |
+| `FullSampleRateNoAtSign` | `@` section absent when `sampleRate == 1.0` |
+| `SerializeTagsNonEmptyStartsWithPipeHash` | tag section always starts `\|#` |
+
+### Event packet lemmas (`src/Event.dfy`)
+
+| Lemma | Property proven |
+|-------|----------------|
+| `PacketStartsWithEventMarker` | packet always begins with `_e{` |
+| `LengthFieldsCorrect` | `title.len` and `text.len` in header equal `\|title\|` and `\|text\|`; comma, `}`, `:` at exact positions |
+| `TitleAtCorrectOffset` | title string appears immediately after header |
+| `PipeBetweenTitleAndText` | `\|` separator present between title and text |
+| `TextAtCorrectOffset` | text string appears immediately after the separator |
 
 Two functions are marked `{:extern}` (`RealToString`, `IntToString`): their
 implementations live outside Dafny, but their contracts (non-empty result) are
@@ -82,9 +128,22 @@ dafny build --target:cs src/Client.dfy
 
 ## Extending
 
-To add a new metric type (e.g. `Distribution` already exists; add `Event`):
+### New metric type
 
 1. Add a variant to `MetricType` in `Metric.dfy`.
 2. Add its suffix to `TypeSuffix`.
 3. Add a builder function in `Client.dfy` following the `CounterEnvelope` pattern.
 4. Add a test lemma in `test/PacketTests.dfy`.
+
+### New event field
+
+`src/Event.dfy` follows an opt-in pattern: each optional field has a value
+field and a `has*` boolean toggle on the `Ev` datatype.
+
+1. Add the value field and its `has*` bool to `Ev`.
+2. Add a `ValidEvent` clause if the field content must be validated (e.g. no `|`).
+3. Add a `<Field>Section` function returning `""` when `has* = false` and the
+   wire segment when `true`.
+4. Append `<Field>Section(ev)` to `BuildEventPacket`.
+5. Add an independence lemma (e.g. `TestNo<Field>Section`) in `test/EventTests.dfy`.
+6. Run `dafny verify dfyconfig.toml` — zero errors required before committing.
