@@ -7,7 +7,7 @@
 //
 // Build the Dafny Go output first with `make build`, then run from the repo root:
 //
-//	GO111MODULE=off GOPATH=$(pwd)/src/Packet-go go run cmd/smoke/main.go
+//	GO111MODULE=off GOPATH=$(pwd)/src/out-go go run cmd/smoke/main.go
 package main
 
 import (

@@ -109,10 +109,14 @@ This:
 make test
 ```
 
-Tests are in `shim/PacketExterns_test.go`. They verify that `RealToString` and
-`IntToString` never emit the DogStatsD wire-format delimiters (`|`, `:`, `,`, `#`)
-for representative inputs including zero, negative values, non-terminating decimals
+`shim/PacketExterns_test.go` verifies that `RealToString` and `IntToString`
+never emit the DogStatsD wire-format delimiters (`|`, `:`, `,`, `#`) for
+representative inputs including zero, negative values, non-terminating decimals
 (1/3, 2/3), and large integers.
+
+`shim/transport/TransportExtern_test.go` verifies the runtime lifecycle guards:
+double `Open()` panics with `"socket already open"`, and double `Close()` panics
+with `"socket already closed"`.
 
 ### Extern shim details
 
@@ -132,7 +136,7 @@ producing a 17-digit decimal approximation with only digits, `.`, and optionally
 ## Transport
 
 `src/Transport.dfy` defines `ITransport`, an abstract UDP send interface.
-`shim/TransportExtern.go` is the concrete Go implementation.
+`shim/transport/TransportExtern.go` is the concrete Go implementation.
 
 **Send semantics**: synchronous fire-and-forget. `Send` blocks until the OS
 socket buffer accepts the datagram, then returns without waiting for delivery
