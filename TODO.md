@@ -119,7 +119,8 @@ target language.
 - [x] Decide whether to expose synchronous or async send; document the choice
   (synchronous fire-and-forget, documented in Transport.dfy header comment)
 - [x] Add `test/TransportTests.dfy` with lifecycle and closed-socket lemmas
-- [ ] Implement UDP send in the target-language shim (extern method)
+- [x] Implement UDP send in the target-language shim (extern method)
+  (shim/transport/TransportExtern.go — Go UDPTransport struct; env var config)
 
 ## 9. CI
 
