@@ -1,0 +1,27 @@
+name: Dafny Verify
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      # Pinned to SHA to prevent supply-chain attacks via tag reassignment.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      # Version pinned to exact patch to prevent silent verifier regressions:
+      # upstream Dafny releases occasionally change verification behavior in ways
+      # that cause previously-passing proofs to fail or (worse) silently pass with
+      # weaker guarantees. Pinning ensures CI breakage is always intentional.
+      # Action ref pinned to SHA for same supply-chain reason as checkout above.
+      - name: Install Dafny 4.11.0
+        uses: dafny-lang/setup-dafny-action@d7947a4e61e0819ad7d43a38b36ebb2dcb35aed9  # v1.3.0
+        with:
+          dafny-version: "4.11.0"
+
+      - name: Verify
+        run: dafny verify dfyconfig.toml --warn-as-errors
