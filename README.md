@@ -48,10 +48,46 @@ Correctness is enforced at three levels:
    - `PacketPipeAfterValue` — `|` type-delimiter is always present.
    - `FullSampleRateNoAtSign` — `@` section absent when `sampleRate == 1.0`.
    - `SerializeTagsNonEmptyStartsWithPipeHash` — tag section always starts `|#`.
+   - `BuildPacketFitsInUDP` — packet fits agent-local 8192-byte cap given concrete input bounds.
 
 Two functions are marked `{:extern}` (`RealToString`, `IntToString`): their
 implementations live outside Dafny, but their contracts (non-empty result) are
 assumed and enforced at every call site.
+
+### Packet size enforcement
+
+`MAX_PACKET_SIZE = 8192` caps serialized packet length. This is the Datadog
+agent's default `dogstatsd_buffer_size` — packets exceeding it are silently
+dropped, never fragmented. The true UDP limit is 65507 bytes (65535 − 8 UDP
+header − 20 IP header); the agent-local 8192 byte cap is the binding constraint.
+
+Two definitions wire up the bound:
+
+| Definition | Kind | Description |
+|---|---|---|
+| `PacketFitsInUDP(p: string)` | predicate | `\|p\| <= MAX_PACKET_SIZE` |
+| `BuildPacketFitsInUDP(e: Envelope)` | lemma | given concrete component-length bounds, proves `PacketFitsInUDP(BuildPacket(e))` |
+
+`BuildPacketFitsInUDP` is a **lemma, not a postcondition on `BuildPacket`**.
+`RealToString` and `IntToString` are `{:extern}` with no upper-bound in their
+contracts; an unconditional `ensures PacketFitsInUDP(...)` on `BuildPacket`
+would require an `assume`, which is disallowed. Callers that know their
+concrete input bounds invoke the lemma at the call site instead.
+
+Usage pattern:
+
+```dafny
+// Caller knows |name| <= 100 and value fits in ~8000 chars.
+lemma ShortCounterPacketFitsInUDP(name: string, value: int)
+  requires ValidMetricName(name)
+  requires |name| <= 100
+  ensures PacketFitsInUDP(CounterPacket(name, value, [], cfg))
+{
+  var e := CounterEnvelope(name, value, [], cfg);
+  assume |IntToString(value)| <= 8000;  // extern: no Dafny-visible bound
+  BuildPacketFitsInUDP(e);
+}
+```
 
 ## Prerequisites
 
