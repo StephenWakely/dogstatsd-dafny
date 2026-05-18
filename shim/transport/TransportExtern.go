@@ -37,6 +37,9 @@ func New_UDPTransport_() *UDPTransport {
 // Open creates a connected UDP socket to the DogStatsD agent.
 // Reads DOGSTATSD_HOST and DOGSTATSD_PORT from the environment.
 func (t *UDPTransport) Open() {
+	if t.conn != nil {
+		panic("TransportExtern.Open: socket already open")
+	}
 	host := os.Getenv("DOGSTATSD_HOST")
 	if host == "" {
 		host = "127.0.0.1"
