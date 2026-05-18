@@ -70,12 +70,17 @@ The literal `"|"` at position `|e.name| + 1 + |e.value|` is structurally fixed b
 concatenation; Dafny's SMT backend discharges both goals automatically — no `calc` hints
 required. The lemma body is empty (`{}`).
 
+`PacketTypeAfterPipe` also discharges automatically: Dafny's SMT backend proves
+the slice identity directly from `BuildPacket`'s string-concatenation structure,
+with no `calc` hints required.
+
 ### Extern functions
 
 Two functions are marked `{:extern} {:axiom}` (`RealToString`, `IntToString`): their
 implementations live outside Dafny. The `{:axiom}` attribute tells Dafny to accept the
 `ensures` clauses (non-empty result) as axioms rather than goals, suppressing warnings
-about unverified postconditions on imported functions.
+about unverified postconditions on imported functions. The contract is still enforced
+at every call site.
 
 ## Prerequisites
 
