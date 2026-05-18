@@ -5,17 +5,32 @@
 // without waiting for delivery confirmation. Packets may be silently dropped;
 // the protocol treats loss as acceptable. Synchronous send keeps the spec and
 // every client implementation simple — no callbacks, futures, or retry loops.
+include "Packet.dfy"
 
 module Transport {
+  import Packet
 
   // 8192 bytes: the Datadog Agent's per-datagram limit.
   // True UDP ceiling is 65507 bytes, but the agent processes packets in 8 KB
   // chunks. Staying at or below 8192 avoids silent agent-side truncation.
-  const MAX_PACKET_SIZE: int := 8192
+  const MAX_PACKET_SIZE: nat := 8192
 
   // Packet fits within the agent-imposed UDP datagram limit.
   predicate PacketFitsInUDP(p: string) {
     |p| <= MAX_PACKET_SIZE
+  }
+
+  // Bridge: connects Packet.BuildPacket output to PacketFitsInUDP.
+  // Callers building packets via Packet.BuildPacket invoke this lemma to
+  // satisfy Send's preconditions — they witness the size bound and Dafny
+  // resolves the PacketFitsInUDP predicate automatically.
+  lemma BuildPacketFitsInUDP(e: Packet.Envelope)
+    requires Packet.ValidEnvelope(e)
+    requires |Packet.BuildPacket(e)| <= MAX_PACKET_SIZE
+    ensures PacketFitsInUDP(Packet.BuildPacket(e))
+    ensures |Packet.BuildPacket(e)| > 0
+  {
+    Packet.PacketNonEmpty(e);
   }
 
   // Abstract transport with proven connection lifecycle.
