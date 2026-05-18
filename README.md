@@ -29,7 +29,7 @@ src/
   Metric.dfy    — metric types, name / value / sample-rate predicates
   Tags.dfy      — tag validation, join, serialize
   Packet.dfy    — packet builder + structural lemmas
-  Client.dfy    — public API (CounterPacket, GaugePacket, …)
+  Client.dfy    — public API (CounterPacket, GaugePacket, SetPacket, …)
 test/
   PacketTests.dfy — proven properties of the packet format
 dfyconfig.toml
@@ -39,7 +39,7 @@ dfyconfig.toml
 
 Correctness is enforced at three levels:
 
-1. **Predicates** (`ValidMetricName`, `ValidTag`, `ValidSampleRate`, …) — define
+1. **Predicates** (`ValidMetricName`, `ValidTag`, `ValidSampleRate`, `ValidSetValue`, …) — define
    what "valid input" means.
 2. **Function contracts** (`requires` / `ensures`) — callers are statically
    prevented from constructing invalid envelopes; callees guarantee packet shape.
@@ -48,10 +48,55 @@ Correctness is enforced at three levels:
    - `PacketPipeAfterValue` — `|` type-delimiter is always present.
    - `FullSampleRateNoAtSign` — `@` section absent when `sampleRate == 1.0`.
    - `SerializeTagsNonEmptyStartsWithPipeHash` — tag section always starts `|#`.
+   - `SetPacketHasCorrectSuffix` — Set packet without tags ends with `"|s"`.
+   - `SetPacketContainsColon` — Set packet always contains `':'` after name.
+   - `ValidSetValueImpliesValidValue` — `ValidSetValue` is strictly stronger than `ValidValue`.
 
 Two functions are marked `{:extern}` (`RealToString`, `IntToString`): their
 implementations live outside Dafny, but their contracts (non-empty result) are
 assumed and enforced at every call site.
+
+## Client API
+
+`Client.dfy` exposes three metric families, each with an `Envelope` builder and a `Packet` serializer:
+
+| Function | Value type | Requires | Ensures |
+|---|---|---|---|
+| `CounterEnvelope` | `int` | `ValidMetricName`, `ValidConfig`, `ValidTags` | `ValidEnvelope(result)` |
+| `CounterPacket` | `int` | same | `\|result\| > 0` |
+| `GaugeEnvelope` | `real` | same | `ValidEnvelope(result)` |
+| `GaugePacket` | `real` | same | `\|result\| > 0` |
+| `SetEnvelope` | `string` | same + `ValidSetValue(value)` | `ValidEnvelope(result)` |
+| `SetPacket` | `string` | same + `ValidSetValue(value)` | `\|result\| > 0` |
+
+### Set metric value constraint: `ValidSetValue`
+
+Set metric values are raw user-supplied strings (e.g. a user ID or IP address).
+Unlike numeric values, they are passed through verbatim — but must not contain
+DogStatsD wire-format delimiter characters:
+
+```dafny
+predicate ValidSetValue(v: string) {
+  |v| > 0 &&
+  forall i :: 0 <= i < |v| ==> v[i] != '|' && v[i] != ':'
+}
+```
+
+`ValidSetValue` is strictly stronger than `ValidValue`: the lemma
+`ValidSetValueImpliesValidValue` proves this, allowing `SetEnvelope` to
+satisfy `ValidEnvelope` without an `assume`.
+
+### Example usage (Dafny)
+
+```dafny
+var cfg := Config(host := "localhost", port := 8125,
+                  namespace := "myapp.", defaultTags := [],
+                  sampleRate := 1.0);
+
+// Unique users: value is a user ID string — no '|' or ':'
+var packet := SetPacket("users.active", "user42", [], cfg);
+// packet == "myapp.users.active:user42|s"
+```
 
 ## Prerequisites
 
@@ -82,9 +127,14 @@ dafny build --target:cs src/Client.dfy
 
 ## Extending
 
-To add a new metric type (e.g. `Distribution` already exists; add `Event`):
+To add a new metric type (e.g. `Timer`, `Histogram`, or `Distribution` already have
+`TypeSuffix` entries; adding `Event` would require the full sequence):
 
 1. Add a variant to `MetricType` in `Metric.dfy`.
 2. Add its suffix to `TypeSuffix`.
-3. Add a builder function in `Client.dfy` following the `CounterEnvelope` pattern.
-4. Add a test lemma in `test/PacketTests.dfy`.
+3. If the value type has extra constraints (like Set's `ValidSetValue`), add a
+   predicate in `Metric.dfy` and a bridging lemma (e.g. `ValidSetValueImpliesValidValue`).
+4. Add `*Envelope` and `*Packet` functions in `Client.dfy` following the existing pattern.
+5. Add test lemmas in `test/PacketTests.dfy` (suffix check, colon check).
+
+Run `dafny verify dfyconfig.toml` after each step — contracts fail fast.
