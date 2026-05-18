@@ -57,7 +57,7 @@ src/
   Metric.dfy    — metric types, name / value / sample-rate predicates
   Tags.dfy      — tag validation, join, serialize
   Packet.dfy    — packet builder + structural lemmas
-  Client.dfy    — public API (CounterPacket, GaugePacket, TimerPacket, HistogramPacket, …)
+  Client.dfy    — public API (CounterPacket, GaugePacket, TimerPacket, HistogramPacket, SetPacket, …)
   Event.dfy     — event datatype, ValidEvent predicate, BuildEventPacket + lemmas
 test/
   PacketTests.dfy — proven properties of the metric packet format
@@ -89,7 +89,7 @@ and the contract is self-documenting at the call site.
 
 Correctness is enforced at three levels:
 
-1. **Predicates** (`ValidMetricName`, `ValidTag`, `ValidSampleRate`, `ValidEvent`, …) —
+1. **Predicates** (`ValidMetricName`, `ValidTag`, `ValidSampleRate`, `ValidEvent`, `ValidSetValue`, …) —
    define what "valid input" means.
 2. **Function contracts** (`requires` / `ensures`) — callers are statically
    prevented from constructing invalid envelopes or events; callees guarantee
@@ -186,6 +186,48 @@ lemma ShortCounterPacketFitsInUDP(name: string, value: int)
 }
 ```
 
+## Client API
+
+`Client.dfy` exposes three metric families, each with an `Envelope` builder and a `Packet` serializer:
+
+| Function | Value type | Requires | Ensures |
+|---|---|---|---|
+| `CounterEnvelope` | `int` | `ValidMetricName`, `ValidConfig`, `ValidTags` | `ValidEnvelope(result)` |
+| `CounterPacket` | `int` | same | `\|result\| > 0` |
+| `GaugeEnvelope` | `real` | same | `ValidEnvelope(result)` |
+| `GaugePacket` | `real` | same | `\|result\| > 0` |
+| `SetEnvelope` | `string` | same + `ValidSetValue(value)` | `ValidEnvelope(result)` |
+| `SetPacket` | `string` | same + `ValidSetValue(value)` | `\|result\| > 0` |
+
+### Set metric value constraint: `ValidSetValue`
+
+Set metric values are raw user-supplied strings (e.g. a user ID or IP address).
+Unlike numeric values, they are passed through verbatim — but must not contain
+DogStatsD wire-format delimiter characters:
+
+```dafny
+predicate ValidSetValue(v: string) {
+  |v| > 0 &&
+  forall i :: 0 <= i < |v| ==> v[i] != '|' && v[i] != ':'
+}
+```
+
+`ValidSetValue` is strictly stronger than `ValidValue`: the lemma
+`ValidSetValueImpliesValidValue` proves this, allowing `SetEnvelope` to
+satisfy `ValidEnvelope` without an `assume`.
+
+### Example usage (Dafny)
+
+```dafny
+var cfg := Config(host := "localhost", port := 8125,
+                  namespace := "myapp.", defaultTags := [],
+                  sampleRate := 1.0);
+
+// Unique users: value is a user ID string — no '|' or ':'
+var packet := SetPacket("users.active", "user42", [], cfg);
+// packet == "myapp.users.active:user42|s"
+```
+
 ## Prerequisites
 
 - [Dafny 4.x](https://github.com/dafny-lang/dafny/releases)
@@ -236,10 +278,14 @@ Timer values represent durations in milliseconds (passed as `real`).
 
 1. Add a variant to `MetricType` in `Metric.dfy` if not already present.
 2. Add its suffix to `TypeSuffix`.
-3. Add `<Type>Envelope` and `<Type>Packet` functions in `Client.dfy` following the
-   `CounterEnvelope` / `HistogramEnvelope` pattern. The envelope builder must carry
-   `ensures ValidEnvelope(result)`; the packet builder must carry `ensures |result| > 0`.
-4. Add a test lemma in `test/PacketTests.dfy` proving the correct type-suffix appears.
+3. If the value type has extra constraints (like Set's `ValidSetValue`), add a
+   predicate in `Metric.dfy` and a bridging lemma (e.g. `ValidSetValueImpliesValidValue`).
+4. Add `<Type>Envelope` and `<Type>Packet` functions in `Client.dfy` following the
+   `CounterEnvelope` / `HistogramEnvelope` / `SetEnvelope` pattern. The envelope builder
+   must carry `ensures ValidEnvelope(result)`; the packet builder must carry `ensures |result| > 0`.
+5. Add test lemmas in `test/PacketTests.dfy` (suffix check, colon check).
+
+Run `dafny verify dfyconfig.toml` after each step — contracts fail fast.
 
 ### New event field
 

@@ -155,4 +155,30 @@ module PacketTests {
     var e := HistogramEnvelope(name, value, [], TestCfg);
     PacketColonAfterName(e);
   }
+
+  // Set packet with no tags and sample rate 1.0 must end with "|s".
+  lemma SetPacketHasCorrectSuffix(name: string, value: string)
+    requires ValidMetricName(name)
+    requires ValidSetValue(value)
+    ensures var p := SetPacket(name, value, [], TestCfg);
+            |p| >= 2 && p[|p|-2..] == "|s"
+  {
+    TestCfgIsValid();
+    var e := SetEnvelope(name, value, [], TestCfg);
+    var p  := BuildPacket(e);
+    assert e.sampleRate == 1.0;
+    assert e.tags == [];
+    FullSampleRateNoAtSign(e);
+  }
+
+  // Set packet must contain ':' (separating name from value).
+  lemma SetPacketContainsColon(name: string, value: string)
+    requires ValidMetricName(name)
+    requires ValidSetValue(value)
+    ensures ':' in SetPacket(name, value, [], TestCfg)
+  {
+    TestCfgIsValid();
+    var e := SetEnvelope(name, value, [], TestCfg);
+    PacketColonAfterName(e);
+  }
 }

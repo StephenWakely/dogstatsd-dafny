@@ -59,4 +59,15 @@ module Metric {
       }
     }
   }
+
+  // Set values are raw user strings; must exclude wire-format delimiters.
+  predicate ValidSetValue(v: string) {
+    |v| > 0 &&
+    forall i :: 0 <= i < |v| ==> v[i] != '|' && v[i] != ':'
+  }
+
+  lemma ValidSetValueImpliesValidValue(v: string)
+    requires ValidSetValue(v)
+    ensures ValidValue(v)
+  {}
 }
