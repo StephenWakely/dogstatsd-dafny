@@ -109,4 +109,38 @@ module Client {
     PacketNonEmpty(e);
     BuildPacket(e)
   }
+
+  // Build a validated set Envelope. Value is an arbitrary string member.
+  function SetEnvelope(name: string, value: string,
+                       tags: seq<string>, cfg: Config): Envelope
+    requires ValidMetricName(name)
+    requires ValidValue(value)
+    requires Tags.ValidTags(tags)
+    requires ValidConfig(cfg)
+    ensures ValidEnvelope(SetEnvelope(name, value, tags, cfg))
+  {
+    var fullName := ApplyNamespace(cfg.namespace, name);
+    var merged   := MergeTags(cfg.defaultTags, tags);
+    Envelope(
+      name       := fullName,
+      value      := value,
+      metricType := Set,
+      sampleRate := cfg.sampleRate,
+      tags       := merged
+    )
+  }
+
+  // Serialize a set to its wire-format packet string.
+  function SetPacket(name: string, value: string,
+                     tags: seq<string>, cfg: Config): string
+    requires ValidMetricName(name)
+    requires ValidValue(value)
+    requires Tags.ValidTags(tags)
+    requires ValidConfig(cfg)
+    ensures |SetPacket(name, value, tags, cfg)| > 0
+  {
+    var e := SetEnvelope(name, value, tags, cfg);
+    PacketNonEmpty(e);
+    BuildPacket(e)
+  }
 }
