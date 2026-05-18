@@ -6,6 +6,18 @@ module Tags {
     c != ',' && c != '|' && c != '#' && c != '\n' && c != '\r' && c != '\0'
   }
 
+  // Tag structural validation policy (decision record)
+  // ====================================================
+  // DogStatsD accepts two tag forms:
+  //   key:value  — e.g. "env:prod", "region:us-east-1"
+  //   standalone — e.g. "production", "canary"
+  // Requiring exactly one colon would reject all standalone tags, which are
+  // legal per the DogStatsD wire protocol.  We therefore validate only at the
+  // character level: non-empty, no reserved chars (comma, pipe, hash,
+  // newline, null).  The key:value structure is a Datadog convention enforced
+  // by the emitting application, not by this layer.
+  // Note: multiple colons are also permitted (e.g. "region:us:east-1"); the
+  // protocol does not constrain colon count.
   predicate ValidTag(tag: string) {
     |tag| > 0 &&
     forall i :: 0 <= i < |tag| ==> ValidTagChar(tag[i])

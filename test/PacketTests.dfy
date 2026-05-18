@@ -37,6 +37,14 @@ module PacketTests {
       Tags.ValidTagChar("env:prod"[i]);
   }
 
+  // Standalone tag (no colon) is valid — proves the permissive policy claim.
+  lemma StandaloneTagIsValid()
+    ensures Tags.ValidTag("production")
+  {
+    assert forall i :: 0 <= i < |"production"| ==>
+      Tags.ValidTagChar("production"[i]);
+  }
+
   // ---- packet structure ----
 
   // Counter packet with no tags and sample rate 1.0 must end with "|c".
