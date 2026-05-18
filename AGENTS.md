@@ -15,9 +15,11 @@ not just working code. Every non-trivial property should be expressed as a
    `assume` short-circuits verification. It is acceptable as a placeholder during
    active development but must be tracked and discharged before a change is merged.
 
-3. **Extern functions must carry meaningful ensures clauses.**
-   `{:extern} function F(): string` without `ensures |F()| > 0` is a spec hole.
-   Every extern must commit to the contract the rest of the code relies on.
+3. **Extern functions must carry meaningful ensures clauses AND `{:axiom}`.**
+   `{:extern} {:axiom} function F(): string` is the required form. Without
+   `{:axiom}`, Dafny 4.x tries to verify the ensures clause and emits warnings
+   (treated as errors in CI) because no body exists. `{:axiom}` silences the
+   proof obligation while preserving the contract for callers.
 
 4. **Do not change `ValidMetricName`, `ValidTag`, or `ValidSampleRate` predicates
    without updating every lemma that depends on them.** Run `dafny verify` and
