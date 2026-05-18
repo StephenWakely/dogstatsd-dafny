@@ -57,7 +57,7 @@ src/
   Metric.dfy    — metric types, name / value / sample-rate predicates
   Tags.dfy      — tag validation, join, serialize
   Packet.dfy    — packet builder + structural lemmas
-  Client.dfy    — public API (CounterPacket, GaugePacket, …)
+  Client.dfy    — public API (CounterPacket, GaugePacket, TimerPacket, …)
   Event.dfy     — event datatype, ValidEvent predicate, BuildEventPacket + lemmas
 test/
   PacketTests.dfy — proven properties of the metric packet format
@@ -213,6 +213,7 @@ Dafny can compile to several target languages. The extern functions
 dafny build --target:cs src/Client.dfy
 ```
 
+<<<<<<< HEAD
 ## Compilation Target
 
 Go is the chosen compilation target. The Datadog Agent and its DogStatsD pipeline are written in Go, making Go the natural deployment environment for this client. Dafny 4.x has a stable Go backend with functional extern support, and the two extern functions (`RealToString`, `IntToString`) map to Go's `math/big` and `strconv` packages via a small shim — Dafny's Go runtime represents `int` as `_dafny.Int` (`*big.Int`) and `real` as `_dafny.Reali` (`*big.Rat`), so the shim performs the necessary intermediate conversions before formatting, making it simple to write and audit. C# has the most mature Dafny extern story but does not fit the deployment environment; Java and Python backends are less mature and equally mismatched for this use case.
@@ -220,9 +221,28 @@ Go is the chosen compilation target. The Datadog Agent and its DogStatsD pipelin
 ## Extending
 
 ### New metric type
+=======
+## Supported metric types
 
-1. Add a variant to `MetricType` in `Metric.dfy`.
+| Type         | Suffix | Builder functions                        |
+|--------------|--------|------------------------------------------|
+| Counter      | `c`    | `CounterEnvelope`, `CounterPacket`       |
+| Gauge        | `g`    | `GaugeEnvelope`, `GaugePacket`           |
+| Timer        | `ms`   | `TimerEnvelope`, `TimerPacket`           |
+| Histogram    | `h`    | (not yet implemented)                    |
+| Set          | `s`    | (not yet implemented)                    |
+| Distribution | `d`    | (not yet implemented)                    |
+
+Timer values represent durations in milliseconds (passed as `real`).
+
+## Extending
+
+To add a new metric type (e.g. `Histogram`):
+>>>>>>> feature/08fe3c86-add-timer-metric-type-timerenvelope-time
+
+1. Add a variant to `MetricType` in `Metric.dfy` if not already present.
 2. Add its suffix to `TypeSuffix`.
+<<<<<<< HEAD
 3. Add a builder function in `Client.dfy` following the `CounterEnvelope` pattern.
 4. Add a test lemma in `test/PacketTests.dfy`.
 
@@ -238,3 +258,7 @@ field and a `has*` boolean toggle on the `Ev` datatype.
 4. Append `<Field>Section(ev)` to `BuildEventPacket`.
 5. Add an independence lemma (e.g. `TestNo<Field>Section`) in `test/EventTests.dfy`.
 6. Run `dafny verify dfyconfig.toml` — zero errors required before committing.
+=======
+3. Add builder functions in `Client.dfy` following the `TimerEnvelope` / `TimerPacket` pattern.
+4. Add a test lemma in `test/PacketTests.dfy` confirming the correct type-suffix appears.
+>>>>>>> feature/08fe3c86-add-timer-metric-type-timerenvelope-time

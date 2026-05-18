@@ -117,4 +117,36 @@ module Client {
     PacketNonEmpty(e);
     BuildPacket(e)
   }
+
+  // Build a validated timer Envelope. Value is duration in milliseconds.
+  function TimerEnvelope(name: string, value: real,
+                          tags: seq<string>, cfg: Config): Envelope
+    requires ValidMetricName(name)
+    requires Tags.ValidTags(tags)
+    requires ValidConfig(cfg)
+    ensures ValidEnvelope(TimerEnvelope(name, value, tags, cfg))
+  {
+    var fullName := ApplyNamespace(cfg.namespace, name);
+    var merged   := MergeTags(cfg.defaultTags, tags);
+    Envelope(
+      name       := fullName,
+      value      := RealToString(value),
+      metricType := Timer,
+      sampleRate := cfg.sampleRate,
+      tags       := merged
+    )
+  }
+
+  // Serialize a timer to its wire-format packet string.
+  function TimerPacket(name: string, value: real,
+                        tags: seq<string>, cfg: Config): string
+    requires ValidMetricName(name)
+    requires Tags.ValidTags(tags)
+    requires ValidConfig(cfg)
+    ensures |TimerPacket(name, value, tags, cfg)| > 0
+  {
+    var e := TimerEnvelope(name, value, tags, cfg);
+    PacketNonEmpty(e);
+    BuildPacket(e)
+  }
 }

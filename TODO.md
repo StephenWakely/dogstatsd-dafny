@@ -54,7 +54,7 @@ one passes; add `calc` hints wherever it times out.
 each with an `*Envelope` function (verified `ensures ValidEnvelope`) and a
 `*Packet` function (verified `ensures |result| > 0`):
 
-- [ ] `TimerEnvelope` / `TimerPacket` — value is a duration in milliseconds
+- [x] `TimerEnvelope` / `TimerPacket` — value is a duration in milliseconds
 - [ ] `HistogramEnvelope` / `HistogramPacket`
 - [ ] `SetEnvelope` / `SetPacket` — value is an arbitrary string member
 - [ ] `DistributionEnvelope` / `DistributionPacket`
