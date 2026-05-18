@@ -56,10 +56,19 @@ module PacketTests {
     TestCfgIsValid();
     var e := CounterEnvelope(name, value, [], TestCfg);
     var p  := BuildPacket(e);
-    // sampleRate == 1.0, tags == [] => suffix is just TypeSuffix(Counter) = "c"
     assert e.sampleRate == 1.0;
     assert e.tags == [];
     FullSampleRateNoAtSign(e);
+    assert e.metricType == Counter;
+    var prefix := e.name + ":" + e.value;
+    calc {
+      p;
+      == prefix + "|" + TypeSuffix(e.metricType);
+      == prefix + "|" + "c";
+      == prefix + "|c";
+    }
+    assert |p| == |prefix| + 2;
+    assert p[|p|-2..] == "|c";
   }
 
   // Gauge packet must contain ':' (separating name from value).
