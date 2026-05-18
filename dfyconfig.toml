@@ -3,3 +3,5 @@ includes = ["src/**/*.dfy", "test/**/*.dfy"]
 [options]
 warn-shadowing = true
 allow-external-contracts = true
+# warn-deprecation omitted: {:extern} declarations trigger spurious deprecation
+# warnings in Dafny 4.x; re-enabling it produces noise without actionable signal.

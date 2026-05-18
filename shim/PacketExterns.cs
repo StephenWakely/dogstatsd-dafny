@@ -20,12 +20,13 @@ namespace Packet {
         }
 
         // RealToString: decimal representation of a rational number.
-        // Dafny's BigRational.ToString() returns "numerator/denominator" form, which
-        // always has at least one digit, upholding ensures |RealToString(r)| > 0.
-        // For display purposes a ratio like "1/4" is acceptable; callers only require
-        // a non-empty, wire-safe string.
+        // DogStatsD wire format requires decimal (e.g. "0.5"), not fraction form
+        // ("1/2"). BigRational exposes public .num and .den BigInteger fields;
+        // we compute the decimal via cast arithmetic. Satisfies |RealToString(r)| > 0
+        // because decimal.ToString("G") always produces at least one digit.
         public static Dafny.ISequence<Dafny.Rune> RealToString(Dafny.BigRational r) {
-            return Dafny.Sequence<Dafny.Rune>.UnicodeFromString(r.ToString());
+            var result = ((decimal)r.num / (decimal)r.den).ToString("G");
+            return Dafny.Sequence<Dafny.Rune>.UnicodeFromString(result);
         }
     }
 }
