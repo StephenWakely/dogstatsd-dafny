@@ -1,10 +1,12 @@
 // Public API for the DogStatsD client.
 // Methods here build verified Envelopes and delegate serialization to Packet.
 include "Packet.dfy"
+include "Strings.dfy"
 
 module Client {
   import opened Metric
   import opened Packet
+  import opened Strings
   import Tags
 
   datatype Config = Config(
