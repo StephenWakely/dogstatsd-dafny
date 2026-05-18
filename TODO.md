@@ -42,10 +42,10 @@ one passes; add `calc` hints wherever it times out.
 
 - [ ] **`IntToString` contract tightening** (`src/Packet.dfy:17`): same as above.
 
-- [ ] **Tag structural validation** (`src/Tags.dfy`): `ValidTag` accepts any
+- [x] **Tag structural validation** (`src/Tags.dfy`): `ValidTag` accepts any
   non-empty string without forbidden chars — it does not enforce `key:value`
-  structure. Decide whether to require exactly one `':'` per tag (Datadog
-  convention) or keep it permissive. Document the decision.
+  structure. Decision: keep permissive. Standalone tags (no colon) are valid
+  per DogStatsD wire protocol. Rationale documented in comment above `ValidTag`.
 
 ## 3. Missing metric type builders
 

@@ -16,6 +16,8 @@ module Tags {
   // character level: non-empty, no reserved chars (comma, pipe, hash,
   // newline, null).  The key:value structure is a Datadog convention enforced
   // by the emitting application, not by this layer.
+  // Note: multiple colons are also permitted (e.g. "region:us:east-1"); the
+  // protocol does not constrain colon count.
   predicate ValidTag(tag: string) {
     |tag| > 0 &&
     forall i :: 0 <= i < |tag| ==> ValidTagChar(tag[i])
