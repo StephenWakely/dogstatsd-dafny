@@ -247,17 +247,54 @@ dafny verify src/Packet.dfy
 
 ## Building / compiling
 
-Dafny can compile to several target languages. The extern functions
-(`RealToString`, `IntToString`) must be provided by the target-language shim.
+Target language is **Go**. The extern functions (`RealToString`, `IntToString`)
+are implemented in `shim/PacketExterns.go`.
+
+### Prerequisites
+
+- [Dafny 4.x](https://github.com/dafny-lang/dafny/releases) with Go compiler support
+- Go 1.21+
+
+### Build
 
 ```bash
-# Example: compile to C#
-dafny build --target:cs src/Client.dfy
+make build
 ```
 
 ## Compilation Target
 
 Go is the chosen compilation target. The Datadog Agent and its DogStatsD pipeline are written in Go, making Go the natural deployment environment for this client. Dafny 4.x has a stable Go backend with functional extern support, and the two extern functions (`RealToString`, `IntToString`) map to Go's `math/big` and `strconv` packages via a small shim — Dafny's Go runtime represents `int` as `_dafny.Int` (`*big.Int`) and `real` as `_dafny.Reali` (`*big.Rat`), so the shim performs the necessary intermediate conversions before formatting, making it simple to write and audit. C# has the most mature Dafny extern story but does not fit the deployment environment; Java and Python backends are less mature and equally mismatched for this use case.
+
+This:
+1. Copies `shim/PacketExterns.go` into the generated `src/Packet-go/src/Packet/` directory.
+2. Runs `dafny build --target go src/Packet.dfy`, which translates Dafny → Go and
+   compiles the whole package (the shim is already in place).
+
+### Run extern unit tests
+
+```bash
+make test
+```
+
+Tests are in `shim/PacketExterns_test.go`. They verify that `RealToString` and
+`IntToString` never emit the DogStatsD wire-format delimiters (`|`, `:`, `,`, `#`)
+for representative inputs including zero, negative values, non-terminating decimals
+(1/3, 2/3), and large integers.
+
+### Extern shim details
+
+`shim/PacketExterns.go` implements two `{:extern}` functions from `src/Packet.dfy`:
+
+| Function | Contract | Implementation |
+|----------|----------|----------------|
+| `RealToString(r: real): string` | Non-empty; no `\|`, `:`, `,`, `#` | `_dafny.Real.String()` for terminating decimals; `big.Rat.FloatString(17)` fallback for non-terminating denominators |
+| `IntToString(n: int): string` | Non-empty; no `\|`, `:`, `,`, `#` | `_dafny.Int.String()` (decimal digits + optional leading `-`) |
+
+**Non-terminating decimal fallback:** `_dafny.Real.String()` returns `"(N.0 / D.0)"`
+when the denominator is not of the form 2^a × 5^b. That form contains `(`, `/`, ` `
+which, while not wire-format delimiters, are not clean decimal output. The shim
+detects this by checking for a leading `(` and falls back to `big.Rat.FloatString(17)`,
+producing a 17-digit decimal approximation with only digits, `.`, and optionally `-`.
 
 ## Supported metric types
 
@@ -267,7 +304,7 @@ Go is the chosen compilation target. The Datadog Agent and its DogStatsD pipelin
 | Gauge        | `g`    | `GaugeEnvelope`, `GaugePacket`                 |
 | Timer        | `ms`   | `TimerEnvelope`, `TimerPacket`                 |
 | Histogram    | `h`    | `HistogramEnvelope`, `HistogramPacket`         |
-| Set          | `s`    | (not yet implemented)                          |
+| Set          | `s`    | `SetEnvelope`, `SetPacket`                     |
 | Distribution | `d`    | `DistributionEnvelope`, `DistributionPacket`   |
 
 Timer values represent durations in milliseconds (passed as `real`).
