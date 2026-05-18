@@ -11,7 +11,7 @@ Several lemma bodies in `src/Packet.dfy` are empty and rely on Dafny's SMT
 backend to close the goal automatically. Run `dafny verify` and confirm each
 one passes; add `calc` hints wherever it times out.
 
-- [ ] `PacketPrefixIsName` — prove `(a + b)[..n] == a` for the name prefix
+- [x] `PacketPrefixIsName` — prove `(a + b)[..n] == a` for the name prefix
 - [ ] `PacketColonAfterName` — prove index `|name|` of the concatenation is `':'`
 - [ ] `PacketPipeAfterValue` — prove index `|name| + 1 + |value|` is `'|'`
 - [ ] `PacketTypeAfterPipe` — prove the type-suffix slice equals `TypeSuffix(t)`

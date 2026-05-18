@@ -44,6 +44,7 @@ Correctness is enforced at three levels:
 2. **Function contracts** (`requires` / `ensures`) — callers are statically
    prevented from constructing invalid envelopes; callees guarantee packet shape.
 3. **Lemmas** — named theorems proven by Dafny's SMT backend, e.g.
+   - `PacketPrefixIsName` — `BuildPacket(e)[..|e.name|] == e.name` (first `|name|` bytes are always the metric name).
    - `PacketColonAfterName` — the `:` separator is always at position `|name|`.
    - `PacketPipeAfterValue` — `|` type-delimiter is always present.
    - `FullSampleRateNoAtSign` — `@` section absent when `sampleRate == 1.0`.
