@@ -16,7 +16,7 @@ one passes; add `calc` hints wherever it times out.
 - [ ] `PacketPipeAfterValue` — prove index `|name| + 1 + |value|` is `'|'`
 - [ ] `PacketTypeAfterPipe` — prove the type-suffix slice equals `TypeSuffix(t)`
 - [ ] `FullSampleRateNoAtSign` — prove the exact packet string when `sampleRate == 1.0` and `tags == []`
-- [ ] `CounterPacketHasCorrectSuffix` in `test/PacketTests.dfy` — the proof calls `FullSampleRateNoAtSign` but still needs to derive `p[|p|-2..] == "|c"` from the resulting equality; add the missing step
+- [x] `CounterPacketHasCorrectSuffix` in `test/PacketTests.dfy` — proved via `calc` block: calls `FullSampleRateNoAtSign` to get `p == prefix + "|c"`, then slices `p[|p|-2..]` to extract the suffix
 - [ ] `TestCfgIsValid` in `test/PacketTests.dfy` — confirm Dafny evaluates the `const` fields without a hint; add one if needed
 
 ## 2. Spec gaps in existing modules

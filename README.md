@@ -47,6 +47,7 @@ Correctness is enforced at three levels:
    - `PacketColonAfterName` — the `:` separator is always at position `|name|`.
    - `PacketPipeAfterValue` — `|` type-delimiter is always present.
    - `FullSampleRateNoAtSign` — `@` section absent when `sampleRate == 1.0`.
+   - `CounterPacketHasCorrectSuffix` — counter packet ends with `|c` (uses `FullSampleRateNoAtSign` + `calc` suffix slice).
    - `SerializeTagsNonEmptyStartsWithPipeHash` — tag section always starts `|#`.
 
 Two functions are marked `{:extern}` (`RealToString`, `IntToString`): their
