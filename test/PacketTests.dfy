@@ -63,4 +63,27 @@ module PacketTests {
     var e := GaugeEnvelope(name, value, [], TestCfg);
     PacketColonAfterName(e);
   }
+
+  // Distribution packet with no tags and sample rate 1.0 must end with "|d".
+  lemma DistributionPacketHasCorrectSuffix(name: string, value: real)
+    requires ValidMetricName(name)
+    ensures var p := DistributionPacket(name, value, [], TestCfg);
+            |p| >= 2 && p[|p|-2..] == "|d"
+  {
+    TestCfgIsValid();
+    var e := DistributionEnvelope(name, value, [], TestCfg);
+    assert e.sampleRate == 1.0;
+    assert e.tags == [];
+    FullSampleRateNoAtSign(e);
+  }
+
+  // Distribution packet must contain ':' (separating name from value).
+  lemma DistributionPacketContainsColon(name: string, value: real)
+    requires ValidMetricName(name)
+    ensures ':' in DistributionPacket(name, value, [], TestCfg)
+  {
+    TestCfgIsValid();
+    var e := DistributionEnvelope(name, value, [], TestCfg);
+    PacketColonAfterName(e);
+  }
 }
