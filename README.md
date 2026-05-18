@@ -17,7 +17,7 @@ DogStatsD wire format:
 | Field         | Example           | Notes                              |
 |---------------|-------------------|------------------------------------|
 | `name`        | `http.requests`   | `[a-zA-Z0-9._-]+`                 |
-| `value`       | `42` / `3.14`     | Non-empty string                   |
+| `value`       | `42` / `3.14`     | Non-empty; no `\|` or `:`          |
 | `type`        | `c` `g` `ms` `h` `s` `d` | Counter/Gauge/Timer/Histogram/Set/Distribution |
 | `sampleRate`  | `@0.1`            | Omitted when 1.0                   |
 | `tags`        | `#env:prod,host:web01` | Omitted when empty            |
@@ -97,10 +97,10 @@ with no `calc` hints required.
 ### Extern functions
 
 Two functions are marked `{:extern} {:axiom}` (`RealToString`, `IntToString`): their
-implementations live outside Dafny. The `{:axiom}` attribute tells Dafny to accept the
-`ensures` clauses (non-empty result) as axioms rather than goals, suppressing warnings
-about unverified postconditions on imported functions. The contract is still enforced
-at every call site.
+implementations live outside Dafny. Their contracts (non-empty result, no `'|'` or `':'`
+characters) are axiomatised and enforced at every call site — `ValidValue` requires the
+same char exclusions, so Dafny statically rejects any value that could corrupt the wire
+format.
 
 ## Prerequisites
 

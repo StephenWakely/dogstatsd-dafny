@@ -62,11 +62,17 @@ Verification must pass with **zero errors, zero warnings** before any commit.
 
 ## Extern implementations
 
-`RealToString` and `IntToString` in `src/Packet.dfy` are `{:extern}`. When
-targeting a compiled language, supply implementations in a companion file in the
-appropriate language (e.g. `shim/PacketExterns.cs` for C#). The Dafny contract
-(`ensures |..| > 0`) is the only thing the rest of the code depends on — the
-implementation must satisfy it.
+`RealToString` and `IntToString` in `src/Packet.dfy` are `{:extern} {:axiom}`.
+When targeting a compiled language, supply implementations in a companion file
+(e.g. `shim/PacketExterns.cs` for C#). The implementation must satisfy **both**
+postconditions Dafny axiomatises:
+
+1. `|result| > 0` — non-empty output.
+2. `forall i :: 0 <= i < |result| ==> result[i] != '|' && result[i] != ':'` —
+   no wire-format delimiter characters.
+
+These match `ValidValue`, so any value produced by these functions is accepted
+without further proof.
 
 ## Style
 
