@@ -9,6 +9,8 @@ include "Packet.dfy"
 
 module Transport {
   import Packet
+  import Metric
+  import Tags
 
   // 8192 bytes: the Datadog Agent's per-datagram limit.
   // True UDP ceiling is 65507 bytes, but the agent processes packets in 8 KB
@@ -21,12 +23,16 @@ module Transport {
   }
 
   // Bridge: connects Packet.BuildPacket output to PacketFitsInUDP.
-  // Callers building packets via Packet.BuildPacket invoke this lemma to
-  // satisfy Send's preconditions — they witness the size bound and Dafny
-  // resolves the PacketFitsInUDP predicate automatically.
+  // Requires field-level component sizes so callers can prove the bound
+  // from envelope properties without already knowing the total packet length.
+  // BuildPacket concatenates: name + ":" + value + "|" + TypeSuffix +
+  //   SampleRateSection + SerializeTags; the +2 accounts for the two
+  //   literal separator characters.
   lemma BuildPacketFitsInUDP(e: Packet.Envelope)
     requires Packet.ValidEnvelope(e)
-    requires |Packet.BuildPacket(e)| <= MAX_PACKET_SIZE
+    requires |e.name| + 1 + |e.value| + 1 + |Metric.TypeSuffix(e.metricType)|
+             + |Packet.SampleRateSection(e.sampleRate)|
+             + |Tags.SerializeTags(e.tags)| <= MAX_PACKET_SIZE
     ensures PacketFitsInUDP(Packet.BuildPacket(e))
     ensures |Packet.BuildPacket(e)| > 0
   {
