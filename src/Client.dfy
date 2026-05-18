@@ -114,11 +114,12 @@ module Client {
   function SetEnvelope(name: string, value: string,
                        tags: seq<string>, cfg: Config): Envelope
     requires ValidMetricName(name)
-    requires ValidValue(value)
+    requires ValidSetValue(value)
     requires Tags.ValidTags(tags)
     requires ValidConfig(cfg)
     ensures ValidEnvelope(SetEnvelope(name, value, tags, cfg))
   {
+    ValidSetValueImpliesValidValue(value);
     var fullName := ApplyNamespace(cfg.namespace, name);
     var merged   := MergeTags(cfg.defaultTags, tags);
     Envelope(
@@ -134,7 +135,7 @@ module Client {
   function SetPacket(name: string, value: string,
                      tags: seq<string>, cfg: Config): string
     requires ValidMetricName(name)
-    requires ValidValue(value)
+    requires ValidSetValue(value)
     requires Tags.ValidTags(tags)
     requires ValidConfig(cfg)
     ensures |SetPacket(name, value, tags, cfg)| > 0
