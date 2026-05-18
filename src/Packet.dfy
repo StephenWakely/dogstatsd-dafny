@@ -25,6 +25,18 @@ module Packet {
     else "|@" + RealToString(r)
   }
 
+  // Agent-local packet size cap. True UDP maximum payload is 65507 bytes
+  // (65535 − 8 UDP header − 20 IP header), but the Datadog agent's default
+  // dogstatsd_buffer_size is 8192 bytes — chosen to avoid IP fragmentation on
+  // typical Ethernet MTUs (1500 B) and to bound agent-side memory use.
+  // Oversized packets are silently dropped by the agent, never fragmented.
+  const MAX_PACKET_SIZE := 8192
+
+  // True iff a serialized packet fits within the agent-local size cap.
+  predicate PacketFitsInUDP(p: string) {
+    |p| <= MAX_PACKET_SIZE
+  }
+
   datatype Envelope = Envelope(
     name:       string,
     value:      string,
@@ -90,5 +102,20 @@ module Packet {
     requires |e.tags| == 0
     ensures BuildPacket(e) ==
             e.name + ":" + e.value + "|" + TypeSuffix(e.metricType)
+  {}
+
+  // If component lengths sum to ≤ MAX_PACKET_SIZE, the serialized packet fits.
+  //
+  // Implemented as a lemma rather than an ensures on BuildPacket because
+  // IntToString and RealToString are {:extern} with no length upper-bound in
+  // their contracts — an unconditional postcondition would require assume.
+  // Callers that know their concrete bounds invoke this lemma at the call site.
+  lemma BuildPacketFitsInUDP(e: Envelope)
+    requires ValidEnvelope(e)
+    requires |e.name| + 1 + |e.value| + 1 +
+             |TypeSuffix(e.metricType)| +
+             |SampleRateSection(e.sampleRate)| +
+             |Tags.SerializeTags(e.tags)| <= MAX_PACKET_SIZE
+    ensures PacketFitsInUDP(BuildPacket(e))
   {}
 }
