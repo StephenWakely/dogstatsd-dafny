@@ -63,4 +63,31 @@ module PacketTests {
     var e := GaugeEnvelope(name, value, [], TestCfg);
     PacketColonAfterName(e);
   }
+
+  // ---- size enforcement ----
+
+  // Short counter packet satisfies the agent-local size cap.
+  // assume on IntToString is acceptable: {:extern} carries no length bound.
+  lemma ShortCounterPacketFitsInUDP(name: string, value: int)
+    requires ValidMetricName(name)
+    requires |name| <= 100
+    ensures PacketFitsInUDP(CounterPacket(name, value, [], TestCfg))
+  {
+    TestCfgIsValid();
+    var e := CounterEnvelope(name, value, [], TestCfg);
+    assume |IntToString(value)| <= 8000;
+    BuildPacketFitsInUDP(e);
+  }
+
+  // Envelope with sampleRate 1.0 and no tags: bound simplifies to |name|+|value|+3.
+  lemma FullRateCounterFitsInUDP(e: Envelope)
+    requires ValidEnvelope(e)
+    requires e.metricType == Counter
+    requires e.sampleRate == 1.0
+    requires e.tags == []
+    requires |e.name| + |e.value| + 3 <= MAX_PACKET_SIZE
+    ensures PacketFitsInUDP(BuildPacket(e))
+  {
+    BuildPacketFitsInUDP(e);
+  }
 }

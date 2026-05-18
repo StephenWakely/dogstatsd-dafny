@@ -25,10 +25,10 @@ module Packet {
     else "|@" + RealToString(r)
   }
 
-  // Agent-local packet size cap. True UDP maximum payload is 65507 bytes
-  // (65535 − 8 UDP header − 20 IP header), but the Datadog agent's default
-  // dogstatsd_buffer_size is 8192 bytes — chosen to avoid IP fragmentation on
-  // typical Ethernet MTUs (1500 B) and to bound agent-side memory use.
+  // Agent-local packet size cap. The Datadog agent's default
+  // dogstatsd_buffer_size is 8192 bytes — the agent drops packets larger than
+  // this buffer to bound per-packet memory use. True UDP max is 65507 bytes
+  // (65535 − 8 UDP header − 20 IP header); that ceiling is not the binding limit.
   // Oversized packets are silently dropped by the agent, never fragmented.
   const MAX_PACKET_SIZE := 8192
 
