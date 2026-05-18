@@ -1,0 +1,26 @@
+name: Dafny Verify
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Version pinned to exact patch to prevent silent verifier regressions:
+      # upstream Dafny releases occasionally change verification behavior in ways
+      # that cause previously-passing proofs to fail or (worse) silently pass with
+      # weaker guarantees. Pinning ensures CI breakage is always intentional.
+      - name: Install Dafny 4.11.0
+        uses: dafny-lang/setup-dafny-action@v1
+        with:
+          dafny-version: "4.11.0"
+
+      - name: Verify
+        run: dafny verify dfyconfig.toml --warn-as-errors
