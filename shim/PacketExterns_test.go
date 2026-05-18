@@ -38,6 +38,8 @@ func TestRealToStringForbiddenChars(t *testing.T) {
 		{"small", _dafny.RealOfFrac(_dafny.IntOf(1), _dafny.IntOf(100))},
 		{"large", _dafny.RealOf(1e9)},
 		{"negative_frac", _dafny.RealOf(-0.01)},
+		{"one_third", _dafny.RealOfFrac(_dafny.IntOf(1), _dafny.IntOf(3))},
+		{"two_thirds", _dafny.RealOfFrac(_dafny.IntOf(2), _dafny.IntOf(3))},
 	}
 	c := Companion_Default___
 	for _, tc := range cases {
