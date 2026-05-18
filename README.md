@@ -96,10 +96,12 @@ make build
 ```
 
 This:
-1. Copies `shim/PacketExterns.go` and `shim/TransportExtern.go` into the generated
-   `src/Packet-go/src/Packet/` directory.
-2. Runs `dafny build --target go src/Packet.dfy`, which translates Dafny → Go and
-   compiles the whole package (the shims are already in place).
+1. Runs `dafny translate go src/Transport.dfy` — translates Dafny → Go for all
+   modules (Transport, Packet, Metric, Tags) into `src/out-go/`.
+2. Copies the Dafny Go runtime (`dafny`, `System_`) from the Dafny installation.
+3. Copies `shim/PacketExterns.go` → `src/out-go/src/Packet/` and
+   `shim/transport/TransportExtern.go` → `src/out-go/src/Transport/`.
+4. Runs `go build Transport` to compile the whole package.
 
 ### Run extern unit tests
 
