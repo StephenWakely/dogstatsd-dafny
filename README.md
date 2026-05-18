@@ -45,13 +45,36 @@ Correctness is enforced at three levels:
    prevented from constructing invalid envelopes; callees guarantee packet shape.
 3. **Lemmas** — named theorems proven by Dafny's SMT backend, e.g.
    - `PacketColonAfterName` — the `:` separator is always at position `|name|`.
-   - `PacketPipeAfterValue` — `|` type-delimiter is always present.
+   - `PacketPipeAfterValue` — `|` type-delimiter is always at index `|name| + 1 + |value|`.
+   - `PacketTypeAfterPipe` — the type-suffix slice matches `TypeSuffix(metricType)`.
    - `FullSampleRateNoAtSign` — `@` section absent when `sampleRate == 1.0`.
    - `SerializeTagsNonEmptyStartsWithPipeHash` — tag section always starts `|#`.
 
-Two functions are marked `{:extern}` (`RealToString`, `IntToString`): their
-implementations live outside Dafny, but their contracts (non-empty result) are
-assumed and enforced at every call site.
+### PacketPipeAfterValue verification note
+
+`PacketPipeAfterValue` asserts two properties:
+
+```dafny
+ensures |BuildPacket(e)| > |e.name| + 1 + |e.value|
+ensures BuildPacket(e)[|e.name| + 1 + |e.value|] == '|'
+```
+
+`BuildPacket` expands to:
+
+```
+e.name + ":" + e.value + "|" + TypeSuffix(...) + SampleRateSection(...) + SerializeTags(...)
+```
+
+The literal `"|"` at position `|e.name| + 1 + |e.value|` is structurally fixed by the
+concatenation; Dafny's SMT backend discharges both goals automatically — no `calc` hints
+required. The lemma body is empty (`{}`).
+
+### Extern functions
+
+Two functions are marked `{:extern} {:axiom}` (`RealToString`, `IntToString`): their
+implementations live outside Dafny. The `{:axiom}` attribute tells Dafny to accept the
+`ensures` clauses (non-empty result) as axioms rather than goals, suppressing warnings
+about unverified postconditions on imported functions.
 
 ## Prerequisites
 

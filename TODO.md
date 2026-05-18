@@ -13,7 +13,7 @@ one passes; add `calc` hints wherever it times out.
 
 - [ ] `PacketPrefixIsName` — prove `(a + b)[..n] == a` for the name prefix
 - [ ] `PacketColonAfterName` — prove index `|name|` of the concatenation is `':'`
-- [ ] `PacketPipeAfterValue` — prove index `|name| + 1 + |value|` is `'|'`
+- [x] `PacketPipeAfterValue` — prove index `|name| + 1 + |value|` is `'|'`
 - [ ] `PacketTypeAfterPipe` — prove the type-suffix slice equals `TypeSuffix(t)`
 - [ ] `FullSampleRateNoAtSign` — prove the exact packet string when `sampleRate == 1.0` and `tags == []`
 - [ ] `CounterPacketHasCorrectSuffix` in `test/PacketTests.dfy` — the proof calls `FullSampleRateNoAtSign` but still needs to derive `p[|p|-2..] == "|c"` from the resulting equality; add the missing step
