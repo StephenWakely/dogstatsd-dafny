@@ -112,9 +112,11 @@ target language.
 - [x] **Decide compilation target**: Go — recorded in `README.md`
 - [x] Implement `RealToString` in Go (`shim/PacketExterns.go`); confirmed no
   `'|'` / `':'` / `','` / `'#'` via unit tests in `shim/PacketExterns_test.go`
-- [x] Implement `IntToString`; handles negative integers and zero
+- [x] Implement `IntToString` in Go; handles negative integers and zero
 - [x] Companion shim at `shim/PacketExterns.go`; `make build` copies it into the
   generated Go package before `dafny build --target go`
+- [x] C# shim also available: `shim/PacketExterns.cs` uses `Dafny.BigRational.ToString()`
+  and `BigInteger.ToString()`; `src/Directory.Build.props` links it automatically
 
 ## 8. Transport layer
 

@@ -1,0 +1,6 @@
+<Project>
+  <!-- Include the C# extern shim when building Dafny test programs in this directory. -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)../shim/PacketExterns.cs" />
+  </ItemGroup>
+</Project>

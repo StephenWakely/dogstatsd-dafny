@@ -236,13 +236,13 @@ var packet := SetPacket("users.active", "user42", [], cfg);
 ## Running the verifier
 
 ```bash
-dafny verify dfyconfig.toml
+dafny verify --allow-external-contracts src/Metric.dfy src/Tags.dfy src/Packet.dfy src/Client.dfy test/PacketTests.dfy
 ```
 
 To verify a single file:
 
 ```bash
-dafny verify src/Packet.dfy
+dafny verify --allow-external-contracts src/Packet.dfy
 ```
 
 ## Building / compiling
@@ -259,6 +259,26 @@ are implemented in `shim/PacketExterns.go`.
 
 ```bash
 make build
+```
+
+### C# alternative (`shim/PacketExterns.cs`)
+
+A C# shim is also available for `.NET` targets. Both `{:extern}` functions are
+implemented in `shim/PacketExterns.cs` under `namespace Packet` / `class __default`.
+`src/Directory.Build.props` includes the shim automatically:
+
+```bash
+# Compile to C# (shim included via Directory.Build.props)
+dafny build --target:cs --allow-external-contracts src/Client.dfy
+```
+
+`IntToString` uses `BigInteger.ToString()` (decimal, no forbidden chars).
+`RealToString` uses `Dafny.BigRational.ToString()` (non-empty, no forbidden chars).
+
+A runtime test `test/IntToStringTest.dfy` verifies the C# shim:
+
+```bash
+dafny run --target:cs --allow-external-contracts test/IntToStringTest.dfy
 ```
 
 ## Compilation Target

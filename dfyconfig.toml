@@ -1,6 +1,10 @@
 [options]
 warn-shadowing = true
 warn-deprecation = true
+# Suppresses "assume" warnings for {:extern} postconditions (IntToString, RealToString).
+# Without this flag, Dafny warns that extern ensures clauses are unverified assumptions.
+# The shim (shim/PacketExterns.cs) upholds these contracts by construction.
+allow-external-contracts = true
 
 [project]
 includes = ["src/**/*.dfy", "test/**/*.dfy"]
